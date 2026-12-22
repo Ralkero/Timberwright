@@ -1,0 +1,15 @@
+node_modules/
+dist/
+dist-portable/
+test-results/
+playwright-report/
+*.log
+.DS_Store
+# Private family material never belongs in this repository
+private/
+private-sources/
+*.zip
+*.heic
+src-tauri/target/
+src-tauri/gen/
+.env*
