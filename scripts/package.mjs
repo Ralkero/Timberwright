@@ -1,0 +1,25 @@
+/** Builds the single-file portable copy and puts it in release/Timberwright.html with a short read-me. */
+import { spawnSync } from 'node:child_process';
+import { copyFileSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+
+const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx';
+const r = spawnSync(npx, ['vite', 'build', '--mode', 'portable'], { stdio: 'inherit', shell: process.platform === 'win32' });
+if (r.status !== 0) process.exit(r.status ?? 1);
+const html = readFileSync('dist-portable/index.html', 'utf8');
+if (/<script[^>]+src=|<link[^>]+href="(?!data:)/.test(html)) { console.error('The portable page still refers to separate files. Not packaging.'); process.exit(1); }
+if (/https?:\/\/(?!www\.w3\.org)/.test(html.replace(/https?:\/\/[^\s"'`)]*(react\.dev|reactjs\.org|github\.com|vite\.dev|threejs\.org|mozilla\.org|w3\.org|khronos\.org)[^\s"'`)]*/g, ''))) console.warn('Note: the bundle contains other web addresses in library text (not loaded at run time).');
+mkdirSync('release', { recursive: true });
+copyFileSync('dist-portable/index.html', 'release/Timberwright.html');
+const version = JSON.parse(readFileSync('package.json', 'utf8')).version;
+writeFileSync('release/READ-ME-FIRST.txt', [
+  `Timberwright ${version} - portable copy`,
+  '',
+  'To start: double-click Timberwright.html. It opens in your web browser (Microsoft Edge or Google Chrome).',
+  'Nothing is installed and the internet is not used. Your drawings are saved as .timberwright files wherever you choose.',
+  '',
+  'Tip: in Edge, use the "..." menu > Apps > "Install this site as an app" is NOT needed; a desktop shortcut to the file works.',
+  '',
+  'IMPORTANT: drawings are preliminary planning aids. Timberwright does not check strength, spans, footings or building code.',
+  '',
+].join('\r\n'));
+console.log(`release/Timberwright.html  ${(statSync('release/Timberwright.html').size / 1048576).toFixed(2)} MB`);

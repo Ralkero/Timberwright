@@ -1,0 +1,35 @@
+# Builds and tests Timberwright on a real Windows machine and produces the portable copy and the desktop installer.
+# STATUS: this workflow has NOT been run yet (the project has not been published to a Git host).
+# It is started by hand ("Run workflow"); it never runs on its own and publishes nothing.
+name: Windows build
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npx playwright install chromium
+      - run: npm run test:e2e
+      - run: npm run bench
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm run tauri -- build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: timberwright-windows
+          retention-days: 14
+          path: |
+            release/Timberwright.html
+            release/READ-ME-FIRST.txt
+            src-tauri/target/release/bundle/nsis/*.exe
+            docs/benchmarks/latest.json

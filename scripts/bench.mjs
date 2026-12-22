@@ -19,7 +19,7 @@ const useGpu = args.has('--gpu');
 const sizes = [100, 500, 2000, 5000];
 const PORT = 4188;
 
-const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
+const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' }); // run directly so it can be stopped cleanly
 const stop = () => { try { server.kill(); } catch { /* ignore */ } };
 process.on('exit', stop);
 for (let i = 0; i < 60; i++) { try { const r = await fetch(`http://localhost:${PORT}/`); if (r.ok) break; } catch { /* not up yet */ } await new Promise((r) => setTimeout(r, 250)); }
@@ -29,6 +29,7 @@ const browser = await chromium.launch({
   args: [...(useGpu ? ['--ignore-gpu-blocklist', '--enable-gpu'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']), '--enable-precise-memory-info', '--js-flags=--expose-gc'],
 });
 const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
+page.on('dialog', (d) => d.accept()); // "discard unsaved changes?" when a sample replaces a benchmark scene
 
 const t0 = Date.now();
 await page.goto(`http://localhost:${PORT}/?fresh`);
@@ -80,7 +81,7 @@ async function measure(label) {
     const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     const orbit = await vp.benchmarkOrbit(3000);
     const ids = Object.keys(tw.useApp.getState().project.components);
-    // selection latency: select a piece, wait until it has been drawn
+    // selection latency: select a piece, wait until it has been drawn (never less than two display refreshes, about 33 ms at 60 Hz)
     const sel = [];
     for (let i = 0; i < 8; i++) { const t = performance.now(); tw.useApp.getState().select([ids[(i * 37) % ids.length]]); await frame(); sel.push(performance.now() - t); }
     // edit latency: move one piece (history + regeneration + display update + draw)
@@ -113,7 +114,7 @@ for (const n of sizes) {
 // the real sample
 const ts = Date.now();
 await page.click('[data-testid=examples]'); await page.click('[data-testid=sample-deck]');
-await page.waitForFunction(() => Object.keys(window.__timberwright.useApp.getState().project.components).length > 600, null, { timeout: 60000 });
+await page.waitForFunction(() => window.__timberwright.useApp.getState().project.name.startsWith('Kristen'), null, { timeout: 60000 });
 await page.waitForTimeout(300);
 const deck = { ...(await measure("Kristen's Deck sample")), loadSampleMs: Date.now() - ts };
 console.log(JSON.stringify(deck));

@@ -1,0 +1,149 @@
+{
+  "date": "2026-12-22T23:30:47.999Z",
+  "node": "v22.24.0",
+  "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cores": 4,
+    "memGb": 15.7,
+    "platform": "linux 6.18.44-fc-v4990"
+  },
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "softwareRendering": true,
+  "viewport": "1366x768",
+  "note": "SOFTWARE RENDERING (SwiftShader). Frame rates are NOT representative of a real laptop with Intel graphics; they must be measured on the target machine.",
+  "coldLoadMs": 271,
+  "warmLoadMs": 169,
+  "results": [
+    {
+      "label": "100 pieces (synthetic framing)",
+      "pieces": 88,
+      "drawCalls": 9,
+      "triangles": 1554,
+      "geometries": 10,
+      "orbitAvgMs": 16.67,
+      "orbitP95Ms": 17.3,
+      "orbitWorstMs": 24.4,
+      "orbitFps": 60,
+      "pixelRatio": 0.8,
+      "selectMs": 33.3,
+      "editMs": 33.6,
+      "cutMs": 32.3,
+      "displayRebuildMs": 2.4,
+      "heapMb": 8,
+      "target": 100,
+      "machined": 18,
+      "buildMs": 19,
+      "firstDrawMs": 89
+    },
+    {
+      "label": "500 pieces (synthetic framing)",
+      "pieces": 484,
+      "drawCalls": 9,
+      "triangles": 8538,
+      "geometries": 10,
+      "orbitAvgMs": 25.07,
+      "orbitP95Ms": 34.5,
+      "orbitWorstMs": 38.3,
+      "orbitFps": 39.9,
+      "pixelRatio": 0.8,
+      "selectMs": 33.3,
+      "editMs": 33.6,
+      "cutMs": 33.4,
+      "displayRebuildMs": 2.7,
+      "heapMb": 8.9,
+      "target": 500,
+      "machined": 99,
+      "buildMs": 65,
+      "firstDrawMs": 36
+    },
+    {
+      "label": "2000 pieces (synthetic framing)",
+      "pieces": 1980,
+      "drawCalls": 9,
+      "triangles": 34922,
+      "geometries": 10,
+      "orbitAvgMs": 38.44,
+      "orbitP95Ms": 43.6,
+      "orbitWorstMs": 45.1,
+      "orbitFps": 26,
+      "pixelRatio": 0.8,
+      "selectMs": 33.3,
+      "editMs": 40,
+      "cutMs": 40.7,
+      "displayRebuildMs": 12.7,
+      "heapMb": 11.6,
+      "target": 2000,
+      "machined": 405,
+      "buildMs": 1006,
+      "firstDrawMs": 49
+    },
+    {
+      "label": "5000 pieces (synthetic framing)",
+      "pieces": 5000,
+      "drawCalls": 9,
+      "triangles": 88090,
+      "geometries": 10,
+      "orbitAvgMs": 63.18,
+      "orbitP95Ms": 76,
+      "orbitWorstMs": 76.4,
+      "orbitFps": 15.8,
+      "pixelRatio": 0.8,
+      "selectMs": 57.2,
+      "editMs": 82.4,
+      "cutMs": 89.1,
+      "displayRebuildMs": 28.9,
+      "heapMb": 17,
+      "target": 5000,
+      "machined": 1021,
+      "buildMs": 8212,
+      "firstDrawMs": 92
+    }
+  ],
+  "deck": {
+    "label": "Kristen's Deck sample",
+    "pieces": 709,
+    "drawCalls": 9,
+    "triangles": 31970,
+    "geometries": 10,
+    "orbitAvgMs": 34.43,
+    "orbitP95Ms": 44.4,
+    "orbitWorstMs": 45.1,
+    "orbitFps": 29,
+    "pixelRatio": 0.8,
+    "selectMs": 33.4,
+    "editMs": 35.1,
+    "cutMs": 44.2,
+    "displayRebuildMs": 13.5,
+    "heapMb": 11.5,
+    "loadSampleMs": 4371
+  },
+  "idle": {
+    "framesDrawnIn2sIdle": 0
+  },
+  "repeatedLoads": [
+    {
+      "heapMb": 14.5,
+      "geometries": 10
+    },
+    {
+      "heapMb": 12.1,
+      "geometries": 10
+    },
+    {
+      "heapMb": 14.5,
+      "geometries": 10
+    },
+    {
+      "heapMb": 12.1,
+      "geometries": 10
+    },
+    {
+      "heapMb": 14.5,
+      "geometries": 10
+    },
+    {
+      "heapMb": 12.1,
+      "geometries": 10
+    }
+  ]
+}
