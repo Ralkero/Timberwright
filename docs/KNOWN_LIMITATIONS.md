@@ -1,0 +1,74 @@
+# Known limitations (0.1.0)
+
+## It is not an engineering tool
+
+No load, span, deflection, footing, connection, fastener, guard, stair-geometry, pool-barrier or code checks. The
+"Checks" panel finds drawing problems (bad sizes, cuts that remove nothing or everything, lost layout lines, pieces
+running through each other, floating pieces by a simple test). A clean check list says nothing about whether a
+structure is sound or legal.
+
+## Not verified on the target machine
+
+- Never run on Windows or on Intel graphics. All frame rates are from software rendering (PERFORMANCE.md).
+- The `.cmd` launcher, PowerShell build script, Tauri desktop shell and the Windows build workflow are untested.
+- Touchpad gestures, touch screens and Windows display scaling are untested.
+
+## Modelling
+
+- Flat ground only. No terrain, no slope. Post lengths in the deck example assume level grade, which the site is not.
+- Cuts are ideal planes: no kerf, no blade limits. Circles are cut with facets within 0.005".
+- Stock is rectangular or round. No I-joists, steel shapes, sheet goods with grain rules, or hardware (hangers,
+  bolts, screws) — generic objects can stand in visually but nothing is counted or checked.
+- No curved or bent members.
+- Notches are rectangular and square to the piece. No birdsmouth tool as such (a notch plus a bevel can draw one).
+- The "unsupported piece" check is a simple touching test, not a load path.
+
+## Patterns and relationships
+
+- Applying a *fit cut* (cut to line, trim to boundary) to a pattern original together with its copies breaks the
+  pattern apart, with a warning: each board is then cut where it lies and no longer follows the original.
+- Decking rows do not add or remove boards when the framing grows; counts are edited by hand.
+- In the deck example the walkway decking does not re-lay itself when the pool diameter changes (the framing, layout
+  lines and trims do follow).
+- Relationships are evaluated in a fixed order, not by a general constraint solver. Supported: between two layout
+  points, pinned to a point, pattern copy, cut following a line or outline, measurement driving a size or position.
+- Groups are one level of named assembly; no nested sub-assemblies in the interface.
+
+## Interface
+
+- No box (drag-rectangle) selection. Click, Shift-click, Ctrl+A, select by layer or from the parts list.
+- Dragging works only inside the Move tool (grab a selected piece; it snaps and slides level). There are no
+  on-screen handles for stretching or rotating; those are typed.
+- Measuring tools: straight / level / rise distance between two snapped points, and angle from three points, with
+  pinning. There are no dedicated radius, diameter, centre-to-centre or face-to-face tools — snap to centres and
+  corners with the distance tool instead. Length, width and thickness are read in the Details panel.
+- Naming a saved view or layer and confirming "discard changes" use the browser's plain prompt boxes.
+- The section cut slices the display only; it does not produce a 2D section drawing.
+- No printing layout, no dimensioned shop drawings, no PDF. Export is the materials CSV and a PNG of the view.
+- The 2D plan fallback (when 3D is unavailable) shows and selects pieces; editing is through the panels, and there
+  is no snapping in it.
+- English and imperial-first. Millimetre entry and display work; there is no metric lumber table.
+
+## Files
+
+- Opened as a plain file (portable copy), Save downloads to the Downloads folder each time rather than writing back
+  to the same file. Served by `npm start` in Edge or Chrome, Save writes in place.
+- Autosave lives in the browser's storage for that address; clearing browser data removes it.
+- Undo history is not saved in the file.
+
+## Materials list
+
+It lists modelled pieces: finished length, the stock length entered, and cuts. It rounds nothing up to store lengths,
+does not nest offcuts, and does not count fasteners, concrete or hardware. It is not a purchase list.
+
+## Performance
+
+Regeneration runs on the main thread: very large edits freeze the window until done (8 s to build the 5,000-piece
+benchmark scene). Culling is per batch, not per piece.
+
+## Kristen's Deck example
+
+See SOURCE_RECONCILIATION.md. In short: the pool diameter is unknown (24 ft is a placeholder), several heights and
+widths conflict between sources, the new deck's projection is unresolved, the junction between the ring walkway
+framing and the main deck framing is drawn but not designed, and **no guard is shown on the pool edge or the outer
+edge of the walkway — recorded as an unresolved safety item, not a decision.**

@@ -660,3 +660,15 @@ Earlier counts for the same run, superseded: 45 balusters (4 5/8" o.c.), then 54
 **8.7 Hardware named on detail sheets (not quantified).** Simpson Strong-Tie ABA66Z post base with "(8) 0.162\" × 3 1/2\" connector nails" and a 5/8" anchor (F-01). Simpson CC46 column cap as a "candidate" (F-02).
 
 **8.8 Budget statements.** "We can go up to 3,500 around there" (27 Nov). "2000 for material" (2 Dec). "we can keep it three thousand, thirty-five hundred budget" (2 Dec, later the same day). `Build plan.md`: "approximately $3,500, not a verified quote".
+
+---
+
+## 9. Governing instruction recorded after this review
+
+After the archive was reviewed, the project owner's representative (the person who commissioned Timberwright) gave
+this explicit instruction: **the deck includes a complete 360-degree walkway, about 3 ft wide, around the pool.**
+
+This governs over the ambiguity noted above, where later sketches in the archive crop the pool and show the walkway
+only on the house side. The demonstration model therefore frames and decks the full ring. The instruction settles
+*intent* only. It does not supply the pool diameter, the walkway's height above grade on the far side, its support
+layout, or whether a guard is required on its edges — those remain open in sections 6 and 7.
