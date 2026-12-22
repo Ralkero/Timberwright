@@ -6,7 +6,7 @@
  * Locked and hand-edited pieces are never overwritten: they are kept and reported as conflicts.
  * Objects that do not change keep their identity so the renderer only updates what moved.
  */
-import { DEG, dirToLocal, qFromAxisAngle, qMul, qRotate, toLocal, v, type Vec3 } from '../math';
+import { DEG, dirToLocal, qFromAxisAngle, qMul, qRotate, toLocal, toWorld, v, type Vec3 } from '../math';
 import type { ArrayDef, Component, MachiningOp, Project } from '../model/types';
 import { placeSpan } from '../geometry/bounds';
 import { findReferenceCycle, refSegments, resolvePointRef, resolveRef, type Resolved } from '../geometry/reference';
@@ -102,7 +102,7 @@ export function regenerate(input: Project): { project: Project; report: RegenRep
   for (const orig of Object.values(input.components)) {
     if (orig.generatedBy) continue;
     let c = orig;
-    const hasDriven = !!c.between || c.ops.some((o) => (o.type === 'plane' || o.type === 'boundary') && o.ref);
+    const hasDriven = !!c.between || !!c.anchor || c.ops.some((o) => (o.type === 'plane' || o.type === 'boundary') && o.ref);
     if (!hasDriven) continue;
     let next = c;
     let lost: string | undefined;
@@ -115,6 +115,15 @@ export function regenerate(input: Project): { project: Project; report: RegenRep
         if (!vnear(span.placement.position, c.placement.position) || !vnear(span.placement.rotation, c.placement.rotation) || !near(span.length, c.stock.length)) {
           next = { ...next, placement: span.placement, stock: { ...next.stock, length: span.length } };
         }
+      }
+    }
+    if (c.anchor) {
+      const pt = resolvePointRef(input, c.anchor.ref);
+      if (!pt) lost = 'The layout point this piece is pinned to no longer exists';
+      else {
+        const want = v.add(pt, c.anchor.offset);
+        const have = c.anchor.centered ? toWorld(next.placement, [next.stock.length / 2, next.stock.width / 2, next.stock.thickness / 2]) : next.placement.position;
+        if (!vnear(want, have)) next = { ...next, placement: { ...next.placement, position: v.add(next.placement.position, v.sub(want, have)) } };
       }
     }
     let opsChanged = false;
@@ -161,7 +170,7 @@ export function regenerate(input: Project): { project: Project; report: RegenRep
           placement = { position: v.add(center, qRotate(q, v.sub(src.placement.position, center))), rotation: qMul(q, src.placement.rotation) };
         }
         const existing = components[id];
-        const { between: _b, conflict: _c, splitFrom: _s, ...base } = src;
+        const { between: _b, anchor: _a, conflict: _c, splitFrom: _s, ...base } = src;
         const target: Component = {
           ...base, id, name: existing?.name ?? `${src.name} #${i + 1}`, placement, origin: 'array',
           generatedBy: { arrayId: a.id, index: i, sourceId: src.id }, manualOverride: undefined, locked: existing?.locked,

@@ -136,6 +136,8 @@ export interface Component {
   conflict?: string;
   /** Keeps the piece spanning between two reference points. */
   between?: BetweenRelation;
+  /** Keeps the piece pinned to a layout point (position = point + offset; `centered` pins the middle of the stock instead of its corner). */
+  anchor?: { ref: PointRef; offset: Vec3; centered?: boolean };
   /** If this piece was produced by splitting another, the original's id. */
   splitFrom?: string;
   /** Marks intersections with these components as intentional (validation ignores them). */

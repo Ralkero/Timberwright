@@ -38,6 +38,7 @@ export type Command =
   | { type: 'distribute'; ids: string[]; axis: 0 | 1 | 2 }
   | { type: 'spaceOnCenter'; ids: string[]; axis: 0 | 1 | 2; spacing: number }
   | { type: 'placeBetween'; id: string; a: Vec3 | PointRef; b: Vec3 | PointRef; justify?: 'left' | 'center' | 'right'; lift?: number }
+  | { type: 'anchorTo'; id: string; ref: PointRef; centered?: boolean }
   | { type: 'group'; ids: string[]; name?: string; reference?: boolean; parentId?: string }
   | { type: 'ungroup'; assemblyId: string }
   | { type: 'renameAssembly'; assemblyId: string; name: string }
@@ -267,7 +268,7 @@ function run(ctx: Ctx, cmd: Command): void {
     case 'setPlacement': {
       const c = ctx.editable(cmd.id); if (!c) return;
       const rotation = cmd.hpr ? qFromHPR(cmd.hpr.heading, cmd.hpr.pitch, cmd.hpr.roll) : cmd.rotation ? qNorm(cmd.rotation) : c.placement.rotation;
-      const { between: _b, ...rest } = c;
+      const { between: _b, anchor: _an, ...rest } = c;
       ctx.put({ ...(rest as Component), placement: { position: cmd.position ?? c.placement.position, rotation } });
       return;
     }
@@ -275,8 +276,8 @@ function run(ctx: Ctx, cmd: Command): void {
       for (const id of cmd.ids) {
         const c = ctx.editable(id); if (!c) return;
         const d = cmd.space === 'local' ? dirToWorld(c.placement, cmd.delta) : cmd.delta;
-        const { between: _b, ...rest } = c;
-        if (c.between) ctx.report.warnings.push(`${c.name} no longer follows its layout points (it was moved by hand).`);
+        const { between: _b, anchor: _an, ...rest } = c;
+        if (c.between || c.anchor) ctx.report.warnings.push(`${c.name} no longer follows its layout points (it was moved by hand).`);
         ctx.put({ ...(rest as Component), placement: { ...c.placement, position: v.add(c.placement.position, d) } });
       }
       return;
@@ -291,7 +292,7 @@ function run(ctx: Ctx, cmd: Command): void {
         const axis = cmd.space === 'local' ? dirToWorld(c.placement, unit) : unit;
         const q = qFromAxisAngle(axis, cmd.angleDeg * DEG);
         const pivot = Array.isArray(cmd.pivot) ? cmd.pivot : cmd.pivot === 'selection' ? selCenter : worldCenter(c);
-        const { between: _b, ...rest } = c;
+        const { between: _b, anchor: _an, ...rest } = c;
         ctx.put({ ...(rest as Component), placement: { position: v.add(pivot, qRotate(q, v.sub(c.placement.position, pivot))), rotation: qNorm(qMul(q, c.placement.rotation)) } });
       }
       return;
@@ -300,7 +301,7 @@ function run(ctx: Ctx, cmd: Command): void {
       for (const id of cmd.ids) {
         const c = p.components[id]; if (!c) return ctx.fail('That piece no longer exists.');
         const nid = ctx.id('c');
-        const { generatedBy: _g, manualOverride: _m, conflict: _c, between: _b, locked: _l, splitFrom: _s, ...rest } = c;
+        const { generatedBy: _g, manualOverride: _m, conflict: _c, between: _b, anchor: _an, locked: _l, splitFrom: _s, ...rest } = c;
         ctx.comps()[nid] = {
           ...(rest as Component), id: nid, name: `${c.name} copy`, origin: 'manual', rev: 1,
           ops: c.ops.map((o) => ({ ...o, id: ctx.id('op') })),
@@ -340,7 +341,7 @@ function run(ctx: Ctx, cmd: Command): void {
           : cmd.mode === 'center' ? (A.min[ax] + A.max[ax]) / 2 - (B.min[ax] + B.max[ax]) / 2
             : cmd.mode === 'after' ? A.max[ax] + cl - B.min[ax] : A.min[ax] - cl - B.max[ax];
         const delta: Vec3 = [0, 0, 0]; delta[ax] = d;
-        const { between: _b, ...rest } = c;
+        const { between: _b, anchor: _an, ...rest } = c;
         ctx.put({ ...(rest as Component), placement: { ...c.placement, position: v.add(c.placement.position, delta) } });
       }
       return;
@@ -356,7 +357,7 @@ function run(ctx: Ctx, cmd: Command): void {
       items.forEach((it, i) => {
         const delta: Vec3 = [0, 0, 0]; delta[ax] = first + i * step - it.center;
         if (Math.abs(delta[ax]) < 1e-12) return;
-        const { between: _b, ...rest } = it.c;
+        const { between: _b, anchor: _an, ...rest } = it.c;
         ctx.put({ ...(rest as Component), placement: { ...it.c.placement, position: v.add(it.c.placement.position, delta) } });
       });
       return;
@@ -369,10 +370,18 @@ function run(ctx: Ctx, cmd: Command): void {
       if (v.dist(a, b) < 1e-6) return ctx.fail('The two points are in the same place.');
       const justify = cmd.justify ?? 'center', lift = cmd.lift ?? 0;
       const span = placeSpan(c.stock, c.placement.rotation, a, b, justify, lift);
-      const { between: _b, ...rest } = c;
+      const { between: _b, anchor: _an, ...rest } = c;
       const n: Component = { ...(rest as Component), placement: span.placement, stock: { ...c.stock, length: span.length } };
       if (isRef(cmd.a) && isRef(cmd.b)) n.between = { a: cmd.a, b: cmd.b, justify, lift };
       ctx.put(n);
+      return;
+    }
+    case 'anchorTo': {
+      const c = ctx.editable(cmd.id); if (!c) return;
+      const pt = resolvePointRef(p, cmd.ref); if (!pt) return ctx.fail('Could not find that layout point.');
+      const have = cmd.centered ? toWorld(c.placement, [c.stock.length / 2, c.stock.width / 2, c.stock.thickness / 2]) : c.placement.position;
+      const { between: _b, ...rest } = c;
+      ctx.put({ ...(rest as Component), anchor: { ref: cmd.ref, offset: v.sub(have, pt), ...(cmd.centered ? { centered: true } : {}) } }, { geometry: false });
       return;
     }
     case 'group': {
@@ -485,7 +494,7 @@ function run(ctx: Ctx, cmd: Command): void {
             if (i === 0) ctx.put({ ...c, ops: pieceOps });
             else {
               const nid = ctx.id('c');
-              const { generatedBy: _g, manualOverride: _m, between: _b, ...rest } = c;
+              const { generatedBy: _g, manualOverride: _m, between: _b, anchor: _an, ...rest } = c;
               ctx.comps()[nid] = { ...(rest as Component), id: nid, name: `${c.name} (piece ${i + 1})`, origin: 'manual', splitFrom: c.id, ops: pieceOps.map((o) => ({ ...o, id: ctx.id('op') })), rev: 1 };
               ctx.report.created.push(nid);
             }
@@ -503,7 +512,7 @@ function run(ctx: Ctx, cmd: Command): void {
       const miter = cmd.miter ?? 0, bevel = cmd.bevel ?? 0;
       const first = addOpTo(ctx, c, { type: 'crosscut', end: 'end', at: cmd.at, miter, bevel, measuredAt: 'center' }); if (!first) return;
       const nid = ctx.id('c');
-      const { generatedBy: _g, manualOverride: _m, between: _b, ...rest } = c;
+      const { generatedBy: _g, manualOverride: _m, between: _b, anchor: _an, ...rest } = c;
       const second = addOpTo(ctx, { ...(rest as Component), id: nid, ops: c.ops.map((o) => ({ ...o, id: ctx.id('op') })) }, { type: 'crosscut', end: 'start', at: cmd.at, miter: -miter, bevel: -bevel, measuredAt: 'center' });
       if (!second) return;
       ctx.put({ ...first.comp, name: `${c.name} (A)` });
@@ -519,7 +528,7 @@ function run(ctx: Ctx, cmd: Command): void {
       centers.forEach((near, i) => {
         if (i === 0) { ctx.put({ ...c, ops: [...c.ops, { type: 'keepPiece', id: ctx.id('op'), enabled: true, near }] }); return; }
         const nid = ctx.id('c');
-        const { generatedBy: _g, manualOverride: _m, between: _b, ...rest } = c;
+        const { generatedBy: _g, manualOverride: _m, between: _b, anchor: _an, ...rest } = c;
         ctx.comps()[nid] = { ...(rest as Component), id: nid, name: `${c.name} (piece ${i + 1})`, origin: 'manual', splitFrom: c.id, ops: [...c.ops.map((o) => ({ ...o, id: ctx.id('op') })), { type: 'keepPiece', id: ctx.id('op'), enabled: true, near }], rev: 1 };
         ctx.report.created.push(nid);
       });
@@ -557,11 +566,11 @@ function run(ctx: Ctx, cmd: Command): void {
       let detached = 0;
       for (const c of Object.values(p.components)) {
         const usesOp = c.ops.some((o) => (o.type === 'plane' || o.type === 'boundary') && o.ref?.refId === cmd.id);
-        const usesSpan = c.between && (c.between.a.refId === cmd.id || c.between.b.refId === cmd.id);
+        const usesSpan = (c.between && (c.between.a.refId === cmd.id || c.between.b.refId === cmd.id)) || c.anchor?.ref.refId === cmd.id;
         if (!usesOp && !usesSpan) continue;
-        const { between, ...rest } = c;
+        const { between, anchor, ...rest } = c;
         const n: Component = { ...(usesSpan ? (rest as Component) : c), ops: c.ops.map((o) => { if ((o.type === 'plane' || o.type === 'boundary') && o.ref?.refId === cmd.id) { const { ref: _r, ...r2 } = o; return r2 as MachiningOp; } return o; }), rev: c.rev + 1 };
-        void between;
+        void between; void anchor;
         ctx.comps()[c.id] = n; detached++;
       }
       for (const m of Object.values(p.measurements)) if (m.bindings.some((b) => b.target === 'reference' && b.id === cmd.id)) p.measurements = { ...p.measurements, [m.id]: { ...m, bindings: m.bindings.filter((b) => !(b.target === 'reference' && b.id === cmd.id)) } };

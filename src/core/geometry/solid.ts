@@ -266,3 +266,34 @@ export function pieceCenters(stock: Stock, ops: MachiningOp[]): Vec3[] {
     return parts.map((p) => { const b = p.boundingBox(); return [(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2] as Vec3; });
   } finally { sc.free(); }
 }
+
+/**
+ * Batch overlap testing. Finished solids are built once per distinct shape and reused for every pair,
+ * so checking a whole project costs one kernel build per shape plus one boolean per candidate pair.
+ */
+export class OverlapSession {
+  private sc = new Scope();
+  private solids = new Map<string, ManifoldT>();
+  private local(stock: Stock, ops: MachiningOp[]): ManifoldT | null {
+    const k = wasm;
+    if (!k) return null;
+    const key = geometryKey(stock, ops);
+    let m = this.solids.get(key);
+    if (!m) {
+      m = stockSolid(k, this.sc, stock);
+      for (const o of ops) { if (!o.enabled) continue; try { const n = applyOp(k, this.sc, m, stock, o); if (!n.isEmpty()) m = n; } catch { /* reported elsewhere */ } }
+      this.solids.set(key, m);
+    }
+    return m;
+  }
+  volume(a: { stock: Stock; ops: MachiningOp[]; frame: Frame }, b: { stock: Stock; ops: MachiningOp[]; frame: Frame }): number {
+    const la = this.local(a.stock, a.ops), lb = this.local(b.stock, b.ops);
+    if (!la || !lb) return 0;
+    const wa = la.transform(frameToMat4(a.frame) as never), wb = lb.transform(frameToMat4(b.frame) as never);
+    const x = wa.intersect(wb);
+    const vol = x.volume();
+    wa.delete(); wb.delete(); x.delete();
+    return vol;
+  }
+  dispose() { this.sc.free(); this.solids.clear(); }
+}
