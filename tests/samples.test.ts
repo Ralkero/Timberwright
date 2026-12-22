@@ -98,3 +98,25 @@ describe('example projects', () => {
     for (const b of beams) expect(b.stock.length).toBeCloseTo(2 * 156 * Math.sin(Math.PI / 12), 6);
   });
 });
+
+describe('measurement register bindings in the samples', () => {
+  test('re-entering every recorded value changes nothing (each binding matches the model as built)', () => {
+    const p = buildKristensDeck().project;
+    const key = (q: typeof p) => JSON.stringify(Object.values(q.components).map((c) => [c.id, c.placement, c.stock, c.ops, c.conflict]));
+    for (const m of Object.values(p.measurements)) {
+      if (m.value === null || m.bindings.length === 0) continue;
+      const r = execute(p, { type: 'updateMeasurement', id: m.id, patch: { value: m.value } });
+      expect(r.report.ok, m.name).toBe(true);
+      expect(r.report.conflicts, m.name).toEqual([]);
+      expect(key(r.project) === key(p), `"${m.name}" should already agree with the model`).toBe(true);
+    }
+  });
+  test('moving the main beam line 3" moves every bound post, footing and beam ply exactly 3" toward the house', () => {
+    const p = buildKristensDeck().project;
+    const m = Object.values(p.measurements).find((x) => x.name.startsWith('Main beam line'))!;
+    const r = execute(p, { type: 'updateMeasurement', id: m.id, patch: { value: m.value! - 3 } });
+    expect(r.report.ok).toBe(true);
+    expect(m.bindings.length).toBeGreaterThan(8);
+    for (const b of m.bindings) expect(r.project.components[b.id]!.placement.position[0] - p.components[b.id]!.placement.position[0]).toBeCloseTo(3, 9);
+  });
+});

@@ -56,6 +56,13 @@ export function resolveOp(project: Pick<Project, 'references'>, c: Pick<Componen
   return { error: 'A boundary trim needs a circle, rectangle or polygon' };
 }
 
+/** Short fingerprint of a piece's shape and position (used to tell whether a pattern has changed since a copy was edited by hand). */
+export function geometrySignature(c: Pick<Component, 'stock' | 'placement' | 'ops'>): string {
+  const text = JSON.stringify([c.stock, c.placement, c.ops], (_k, x: unknown) => (typeof x === 'number' ? Math.round(x * 1e5) / 1e5 : x));
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return (h >>> 0).toString(16);
+}
 function sameGeometry(a: Component, b: Component): boolean {
   return vnear(a.placement.position, b.placement.position) && vnear(a.placement.rotation, b.placement.rotation)
     && a.stock.shape === b.stock.shape && near(a.stock.length, b.stock.length) && near(a.stock.width, b.stock.width) && near(a.stock.thickness, b.stock.thickness)
@@ -179,7 +186,8 @@ export function regenerate(input: Project): { project: Project; report: RegenRep
         if (!existing) { write(target); report.created.push(id); continue; }
         if (sameGeometry(existing, target) && existing.material === target.material && existing.layer === target.layer && existing.assemblyId === target.assemblyId && existing.kind === target.kind && existing.nominal === target.nominal) { clearConflict(existing); continue; }
         if (isProtected(existing)) {
-          if (sameGeometry(existing, target)) clearConflict(existing);
+          // A hand-edited copy is only a conflict once the PATTERN changes after the edit, not because of the edit itself.
+          if (sameGeometry(existing, target) || (existing.patternBase !== undefined && existing.patternBase === geometrySignature(target))) clearConflict(existing);
           else conflict(existing, existing.locked ? 'Locked: kept as is, no longer matches its pattern' : 'Edited by hand: kept as is, no longer matches its pattern');
           continue;
         }

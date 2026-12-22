@@ -34,6 +34,8 @@ export interface SolidResult {
   volume: number;
   /** Number of separate pieces the operations left (1 normally). */
   pieces: number;
+  /** Ids of the enabled cuts this result was computed for (the ids in `errors` / `noEffect` refer to these). */
+  activeIds?: string[];
   /** Problems found while applying operations, keyed by operation id. */
   errors: { opId?: string; message: string }[];
   /** Operations that removed no material at all. */
@@ -195,7 +197,7 @@ function extractPositions(props: Float32Array, numProp: number): Float32Array {
 export function evaluate(stock: Stock, ops: MachiningOp[]): SolidResult {
   const key = geometryKey(stock, ops);
   const hit = cache.get(key);
-  if (hit) return hit;
+  if (hit) return rebind(hit, ops);
   let result: SolidResult;
   if (!ops.some((o) => o.enabled)) {
     const ok = stock.length > 0 && stock.width > 0 && stock.thickness > 0;
@@ -205,13 +207,25 @@ export function evaluate(stock: Stock, ops: MachiningOp[]): SolidResult {
     };
   } else {
     const t0 = performance.now();
-    result = build(stock, ops, true).result;
+    result = { ...build(stock, ops, true).result, activeIds: ops.filter((o) => o.enabled).map((o) => o.id) };
     lastEvalMs = performance.now() - t0;
     totalEvals++;
   }
   if (cache.size >= CACHE_LIMIT) { const first = cache.keys().next().value; if (first !== undefined) cache.delete(first); }
   cache.set(key, result);
   return result;
+}
+/**
+ * The cache is shared by every piece with the same shape, so the cut ids inside a cached result belong to whichever
+ * piece was evaluated first. Re-point them (by position among the active cuts) at the ids of the piece being asked about.
+ */
+function rebind(hit: SolidResult, ops: MachiningOp[]): SolidResult {
+  if (hit.noEffect.length === 0 && !hit.errors.some((e) => e.opId !== undefined)) return hit;
+  const active = ops.filter((o) => o.enabled).map((o) => o.id);
+  const from = hit.activeIds ?? [];
+  if (from.length === active.length && from.every((id, i) => id === active[i])) return hit;
+  const map = new Map(from.map((id, i) => [id, active[i]!]));
+  return { ...hit, activeIds: active, noEffect: hit.noEffect.map((id) => map.get(id) ?? id), errors: hit.errors.map((e) => (e.opId !== undefined ? { ...e, opId: map.get(e.opId) ?? e.opId } : e)) };
 }
 
 /** Mesh of the material that `op` removes when applied after `before` (for the red "waste" preview). */

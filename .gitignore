@@ -13,3 +13,4 @@ private-sources/
 src-tauri/target/
 src-tauri/gen/
 .env*
+scripts/_*

@@ -156,7 +156,7 @@ export function buildKristensDeck(): Script {
   const outline = s.ref({ type: 'polygon', points: [[BACK_A, 0, 0], [BACK_A, JOG, 0], [BACK_B, JOG, 0], [BACK_B, WIDTH, 0], [FAR, WIDTH, 0], [FAR, 0, 0]], name: 'Main deck outline' });
   const zoneA = s.ref({ type: 'rect', origin: [FAR, 0, 0], width: BACK_A - FAR, depth: JOG, rotationDeg: 0, name: 'Decking zone A (straight boards)' });
   const zoneB = s.ref({ type: 'rect', origin: [FAR, JOG, 0], width: BACK_B - FAR, depth: WIDTH - JOG, rotationDeg: 0, name: 'Decking zone B (diagonal boards)' });
-  s.ref({ type: 'elevation', z: DECK, name: 'New deck surface', verification: 'conflicting' });
+  s.ref({ type: 'elevation', z: DECK, name: 'New deck surface', verification: 'conflicting', hidden: true });
 
   const P: PieceOpts = { asm: asm.pool, layer: 'pool', ver: 'unknown', source: SRC_PROV };
   const poolWall = s.add({ kind: 'generic', name: 'Pool wall', stock: { shape: 'tube', width: 2 * R, wall: 1 }, length: 40, material: 'pool-wall', position: [CX - R, CY - R, 0], orientation: 'upright', layer: 'pool', assemblyId: P.asm!, verification: 'unknown', source: SRC_PROV, notes: 'Round above-ground pool (owner). Size, height and position need field measurement.' });
@@ -167,10 +167,12 @@ export function buildKristensDeck(): Script {
   // ═════════ New main deck: posts, beams, joists ═════════
   const N: PieceOpts = { ver: 'proposed', source: SRC_OWNER };
   const beamBindings: Binding[] = [];
+  /** Tie pieces to the "main beam line" measurement, each keeping the distance from that line it has now. */
+  const bindToBeamLine = (...ids: string[]) => { for (const id of ids) beamBindings.push({ target: 'component', id, field: 'placement.position.0', scale: -1, offset: s.c(id).placement.position[0] + MAIN }); };
   const postAt = (name: string, x: number, y: number, top: number, bind = false, o: PieceOpts = {}) => {
     const p = piece(s, 'post', '6x6', [x, y, FT], 'z', top - FT, { ...N, asm: asm.posts, name, ...o });
     const f = s.add({ kind: 'footing', name: `${name} footing`, stock: { shape: 'round', width: 12 }, length: 12, position: [x - 3.25, y - 3.25, FT - 12], layer: 'footings', assemblyId: asm.posts, verification: 'unknown', source: SRC_PROV, notes: 'Footing size and depth are NOT designed. Shown only to mark the location.' });
-    if (bind) beamBindings.push({ target: 'component', id: p, field: 'placement.position.0', scale: -1, offset: -2.75 }, { target: 'component', id: f, field: 'placement.position.0', scale: -1, offset: -6 });
+    if (bind) bindToBeamLine(p, f);
     return p;
   };
   const builtUp = (name: string, x: number, y0: number, len: number, bind = false) => {
@@ -178,7 +180,7 @@ export function buildKristensDeck(): Script {
     const a = piece(s, 'beam', '2x10', [x - 1.75, y0, BB], 'y', len, { ...o, name: `${name} — ply 1` });
     const b = piece(s, 'beam', '2x10', [x + 0.25, y0, BB], 'y', len, { ...o, name: `${name} — ply 2` });
     const sp = s.add({ kind: 'beam', name: `${name} — 1/2" plywood spacer`, stock: { shape: 'box', width: 9.25, thickness: 0.5 }, length: len, material: 'plywood', position: [x + 0.25, y0, BB], orientation: 'edge', headingDeg: 90, layer: 'beams', assemblyId: asm.beams, verification: 'proposed', source: SRC_OWNER });
-    if (bind) beamBindings.push({ target: 'component', id: a, field: 'placement.position.0', scale: -1, offset: -0.25 }, { target: 'component', id: b, field: 'placement.position.0', scale: -1, offset: 1.75 }, { target: 'component', id: sp, field: 'placement.position.0', scale: -1, offset: 0.25 });
+    if (bind) bindToBeamLine(a, b, sp);
   };
   const MAIN = 243; // main beam line, inches out from the house wall
   builtUp('Back beam A', -137.25, 0, 144);

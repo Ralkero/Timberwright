@@ -291,14 +291,30 @@ describe('consistency checks', () => {
     const dup = b.add({ type: 'addComponent', kind: 'post', nominal: '6x6', length: 48, position: [0, 0, 0] });
     const floating = b.add({ type: 'addComponent', kind: 'lumber', nominal: '2x4', length: 24, position: [200, 200, 50] });
     b.add({ type: 'addReference', ref: { type: 'circle', center: [400, 0, 0], radius: 50, clearance: 2 } });
-    const near = b.add({ type: 'addComponent', kind: 'decking', length: 40, position: [451, -2, 0] });
+    const near = b.add({ type: 'addComponent', kind: 'joist', length: 40, position: [451, -2, 0] });
+    const board = b.add({ type: 'addComponent', kind: 'decking', length: 40, position: [450.5, 20, 0] });
     const issues = runChecks(b.project);
     const has = (kind: string, id: string) => issues.some((i) => i.kind === kind && i.ids.includes(id));
     expect(has('intersection', a) && has('intersection', c)).toBe(true);
     expect(has('duplicate', dup)).toBe(true);
     expect(has('unsupported', floating)).toBe(true); expect(has('unsupported', a)).toBe(false);
     expect(has('clearance', near)).toBe(true);
+    expect(has('clearance', board)).toBe(false); // decking is scribed to the edge; clearance applies to structure
     b.run({ type: 'markIntentional', a, b: c, intentional: true });
     expect(runChecks(b.project).some((i) => i.kind === 'intersection' && i.ids.includes(c) && i.ids.includes(a))).toBe(false);
+  });
+});
+
+describe('shared geometry cache', () => {
+  test('error and no-effect flags name the cuts of the piece being asked about, not of an identical piece evaluated earlier', () => {
+    const stock = { shape: 'box' as const, length: 60, width: 5.5, thickness: 1.5 };
+    const mk = (id: string) => [{ type: 'crosscut' as const, id, enabled: true, end: 'end' as const, at: 90, miter: 0, bevel: 0, measuredAt: 'center' as const }];
+    const a = evaluate(stock, mk('first-piece-cut'));
+    const b = evaluate(stock, mk('second-piece-cut'));
+    expect(a.noEffect).toEqual(['first-piece-cut']);
+    expect(b.noEffect).toEqual(['second-piece-cut']);
+    const whole = (id: string) => [{ type: 'crosscut' as const, id, enabled: true, end: 'end' as const, at: -5, miter: 0, bevel: 0, measuredAt: 'center' as const }];
+    expect(evaluate(stock, whole('x1')).errors[0]?.opId).toBe('x1');
+    expect(evaluate(stock, whole('x2')).errors[0]?.opId).toBe('x2');
   });
 });

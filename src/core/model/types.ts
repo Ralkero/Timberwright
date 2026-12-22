@@ -132,6 +132,8 @@ export interface Component {
   generatedBy?: { arrayId: string; index: number; sourceId: string };
   /** A generated or measurement-driven component that was then edited by hand. Regeneration will not overwrite it. */
   manualOverride?: boolean;
+  /** For a hand-edited pattern copy: fingerprint of what the pattern gave it at the moment it was edited. */
+  patternBase?: string;
   /** Set by regeneration when a locked / hand-edited component no longer matches what drives it. */
   conflict?: string;
   /** Keeps the piece spanning between two reference points. */

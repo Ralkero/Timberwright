@@ -218,3 +218,56 @@ describe('material inventory', () => {
     expect(csv.split('\r\n').filter((l) => l.startsWith(w.beam + ',') || l.includes(`.${w.beam},`))).toHaveLength(8);
   });
 });
+
+describe('fit cuts on a pattern', () => {
+  const field = () => {
+    const b = new Builder();
+    const circle = b.add({ type: 'addReference', ref: { type: 'circle', center: [0, 0, 0], radius: 90 } });
+    const edge = b.add({ type: 'addReference', ref: { type: 'offset', sourceId: circle, distance: 36 } });
+    const first = b.add({ type: 'addComponent', kind: 'decking', nominal: '5/4x6', length: 96, position: [-48, 80, 7.25], orientation: 'flat' });
+    const arr = b.add({ type: 'createArray', array: { type: 'linear', sourceIds: [first], count: 9, step: [0, 5.75, 0] } });
+    return { b, circle, edge, first, arr };
+  };
+  const radii = (b: Builder) => {
+    let min = Infinity, max = 0;
+    for (const c of Object.values(b.project.components)) {
+      const s = evaluate(c.stock, c.ops); if (!s.mesh) continue;
+      for (let i = 0; i < s.mesh.positions.length; i += 3) {
+        const local: [number, number, number] = [s.mesh.positions[i]!, s.mesh.positions[i + 1]!, s.mesh.positions[i + 2]!];
+        const w = v.add(c.placement.position, local); // boards are laid flat and unrotated here, so world = corner + local
+        const r = Math.hypot(w[0], w[1]); min = Math.min(min, r); max = Math.max(max, r);
+      }
+    }
+    return { min, max };
+  };
+
+  test('trimming an original together with its copies breaks the pattern apart and cuts each board where it lies', () => {
+    const { b, circle, edge, arr } = field();
+    const all = () => Object.keys(b.project.components);
+    b.run({ type: 'trimToBoundary', ids: all(), refId: circle, keep: 'outside', deleteRemoved: true });
+    expect(b.project.arrays[arr]).toBeUndefined();
+    expect(b.last.report.warnings.join(' ')).toMatch(/broken apart/);
+    expect(Object.values(b.project.components).every((c) => !c.generatedBy && !c.conflict && !c.manualOverride)).toBe(true);
+    b.run({ type: 'trimToBoundary', ids: all(), refId: edge, keep: 'inside', deleteRemoved: true });
+    // geometry, checked from first principles: nothing inside the 90" pool circle, nothing beyond the 126" walkway edge
+    const r = radii(b);
+    expect(r.min).toBeGreaterThanOrEqual(90 - 0.006);
+    expect(r.min).toBeLessThan(90.05);
+    expect(r.max).toBeLessThanOrEqual(126 + 1e-6);
+    expect(r.max).toBeGreaterThan(125.9);
+    // boards wholly outside the walkway edge are gone for good: rows at y ≥ 126 (the last, starting at 126) cannot survive
+    for (const c of Object.values(b.project.components)) expect(c.placement.position[1]).toBeLessThan(126);
+  });
+
+  test('a pattern copy trimmed away on its own stays removed (it does not grow back)', () => {
+    const { b, edge, first, arr } = field();
+    const copies = Object.keys(b.project.components).filter((id) => id !== first);
+    const before = copies.length;
+    b.run({ type: 'trimToBoundary', ids: copies, refId: edge, keep: 'inside', deleteRemoved: true });
+    expect(b.project.arrays[arr], 'pattern is kept when only copies are cut').toBeDefined();
+    const left = Object.keys(b.project.components).filter((id) => id !== first);
+    expect(left.length).toBeLessThan(before);
+    b.run({ type: 'move', ids: [first], delta: [1, 0, 0] }); // any later change to the original must not resurrect them
+    expect(Object.keys(b.project.components).filter((id) => id !== first).length).toBe(left.length);
+  });
+});

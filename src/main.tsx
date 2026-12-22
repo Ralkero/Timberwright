@@ -1,0 +1,34 @@
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import wasmUrl from 'manifold-3d/manifold.wasm?url';
+import { evaluate, initKernel } from './core/geometry/solid';
+import { toWorld } from './core/math';
+import { execute } from './core/commands/commands';
+import { serializeProject, parseProject } from './core/io/format';
+import { buildInventory } from './core/report/inventory';
+import { runChecks } from './core/validate/checks';
+import { detectRenderer, viewportRef, webgl2Available } from './render/viewport';
+import { autosaveNow, readAutosave, startAutosave } from './state/files';
+import { useApp } from './state/store';
+import { App } from './ui/App';
+import './styles.css';
+
+const webgl = webgl2Available() && !new URLSearchParams(location.search).has('plan');
+if (webgl) {
+  const r = detectRenderer();
+  // Software or very weak graphics start on the fastest preset; the user can change it in Settings.
+  if (r.software || r.weak) useApp.setState({ graphics: 'performance' });
+}
+
+createRoot(document.getElementById('root')!).render(<StrictMode><App webgl={webgl} /></StrictMode>);
+
+initKernel(wasmUrl).then(
+  () => useApp.setState({ kernelReady: true }),
+  (e: unknown) => useApp.getState().toast('error', `The cutting engine could not start (${e instanceof Error ? e.message : String(e)}). Uncut lumber still works; cuts will not be shown.`),
+);
+
+void readAutosave().then((rec) => { if (rec && !new URLSearchParams(location.search).has('fresh')) useApp.setState({ recovery: rec }); });
+startAutosave();
+
+// Hooks for the automated tests and the benchmark script. They expose only what the interface itself uses.
+(window as unknown as Record<string, unknown>).__timberwright = { useApp, viewportRef, autosaveNow, execute, evaluate, toWorld, serializeProject, parseProject, buildInventory, runChecks };

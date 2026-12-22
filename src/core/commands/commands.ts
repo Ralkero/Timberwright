@@ -16,7 +16,7 @@ import {
 import { aabbCenter, placeAtCorner, placeSpan, unionAabb, worldAabb, worldCenter, type OrientationPreset } from '../geometry/bounds';
 import { evaluate, pieceCenters } from '../geometry/solid';
 import { refDependencies, refSegments, resolvePointRef, resolveRef } from '../geometry/reference';
-import { emptyReport, regenerate, resolveOp, type RegenReport } from './regen';
+import { emptyReport, geometrySignature, regenerate, resolveOp, type RegenReport } from './regen';
 
 export interface AddComponentInput {
   kind: ComponentKind; name?: string; nominal?: string; stock?: Partial<Stock>; length?: number; material?: string;
@@ -94,7 +94,7 @@ class Ctx {
   put(c: Component, opts: { geometry?: boolean } = { geometry: true }) {
     const prev = this.p.components[c.id];
     let n = { ...c, rev: (prev?.rev ?? 0) + 1 };
-    if (opts.geometry && prev && !n.manualOverride && (prev.origin === 'array' || isBound(this.p, c.id))) n = { ...n, manualOverride: true };
+    if (opts.geometry && prev && !n.manualOverride && (prev.origin === 'array' || isBound(this.p, c.id))) n = { ...n, manualOverride: true, ...(prev.generatedBy ? { patternBase: geometrySignature(prev) } : {}) };
     this.comps()[c.id] = n;
     this.report.updated.push(c.id);
   }
@@ -215,6 +215,26 @@ export function execute(project: Project, cmd: Command): CommandResult {
 
 function run(ctx: Ctx, cmd: Command): void {
   const p = ctx.p;
+  /**
+   * Cuts that depend on WHERE a board sits (cut to a layout line, trim to a boundary) cannot be shared by a pattern:
+   * copies repeat their original exactly. If such a cut is applied to an original together with its copies, the
+   * pattern is broken apart first so every board is cut where it actually lies. (Cutting the original alone still
+   * repeats the cut on every copy, which is what a radial section wants.)
+   */
+  const detachPatterns = (ids: string[]) => {
+    const set = new Set(ids);
+    for (const a of Object.values(p.arrays)) {
+      if (!a.sourceIds.some((sid) => set.has(sid))) continue;
+      if (!Object.values(p.components).some((c) => c.generatedBy?.arrayId === a.id && set.has(c.id))) continue;
+      p.arrays = { ...p.arrays }; delete p.arrays[a.id];
+      for (const c of Object.values(p.components)) {
+        if (c.generatedBy?.arrayId !== a.id) continue;
+        const { generatedBy: _g, manualOverride: _m, patternBase: _pb, conflict: _c, ...rest } = c;
+        ctx.comps()[c.id] = { ...(rest as Component), origin: 'manual' };
+      }
+      ctx.report.warnings.push(`Pattern "${a.name}" was broken apart so that each board could be cut where it sits. Its boards are now separate pieces.`);
+    }
+  };
   switch (cmd.type) {
     case 'addComponent': {
       const { stock, nominal, warning } = makeStock(p, cmd);
@@ -301,7 +321,7 @@ function run(ctx: Ctx, cmd: Command): void {
       for (const id of cmd.ids) {
         const c = p.components[id]; if (!c) return ctx.fail('That piece no longer exists.');
         const nid = ctx.id('c');
-        const { generatedBy: _g, manualOverride: _m, conflict: _c, between: _b, anchor: _an, locked: _l, splitFrom: _s, ...rest } = c;
+        const { generatedBy: _g, manualOverride: _m, patternBase: _pb, conflict: _c, between: _b, anchor: _an, locked: _l, splitFrom: _s, ...rest } = c;
         ctx.comps()[nid] = {
           ...(rest as Component), id: nid, name: `${c.name} copy`, origin: 'manual', rev: 1,
           ops: c.ops.map((o) => ({ ...o, id: ctx.id('op') })),
@@ -417,7 +437,7 @@ function run(ctx: Ctx, cmd: Command): void {
     case 'returnToPattern': {
       for (const id of cmd.ids) {
         const c = ctx.editable(id); if (!c) return;
-        const { manualOverride: _m, conflict: _c, ...rest } = c;
+        const { manualOverride: _m, patternBase: _pb, conflict: _c, ...rest } = c;
         ctx.comps()[id] = { ...(rest as Component), rev: c.rev + 1 };
         // force the owning array / measurements to re-apply
         if (c.generatedBy && p.arrays[c.generatedBy.arrayId]) p.arrays = { ...p.arrays, [c.generatedBy.arrayId]: { ...p.arrays[c.generatedBy.arrayId]! } };
@@ -459,6 +479,7 @@ function run(ctx: Ctx, cmd: Command): void {
     }
     case 'cutToReference': {
       if (!p.references[cmd.refId]) return ctx.fail('Pick a layout line or plane to cut against.');
+      detachPatterns(cmd.ids);
       for (const id of cmd.ids) {
         const c = ctx.editable(id); if (!c) return;
         const keepSide = cmd.keep === undefined || cmd.keep === 'auto' ? sideOfReference(p, c, cmd.refId, cmd.index) : cmd.keep;
@@ -471,6 +492,7 @@ function run(ctx: Ctx, cmd: Command): void {
     case 'trimToBoundary': {
       const res = resolveRef(p, cmd.refId);
       if (res.kind !== 'circle' && res.kind !== 'polygon') return ctx.fail('Pick a circle, rectangle or polygon boundary to trim against.');
+      detachPatterns(cmd.ids);
       let trimmed = 0, untouched = 0, removed = 0, split = 0;
       for (const id of cmd.ids) {
         const c = p.components[id]; if (!c) continue;
@@ -482,7 +504,11 @@ function run(ctx: Ctx, cmd: Command): void {
         const ev = evaluate(c.stock, ops);
         if (ev.errors.some((e) => e.opId === op.id)) {
           removed++;
-          if (cmd.deleteRemoved) { delete ctx.comps()[id]; ctx.report.removed.push(id); }
+          if (cmd.deleteRemoved) {
+            const arr = c.generatedBy ? p.arrays[c.generatedBy.arrayId] : undefined; // a removed pattern copy must not grow back
+            if (arr) p.arrays = { ...p.arrays, [arr.id]: { ...arr, excluded: [...(arr.excluded ?? []), id] } };
+            delete ctx.comps()[id]; ctx.report.removed.push(id);
+          }
           else ctx.report.warnings.push(`${c.name} lies entirely on the waste side of the boundary and was left uncut.`);
           continue;
         }
@@ -494,7 +520,7 @@ function run(ctx: Ctx, cmd: Command): void {
             if (i === 0) ctx.put({ ...c, ops: pieceOps });
             else {
               const nid = ctx.id('c');
-              const { generatedBy: _g, manualOverride: _m, between: _b, anchor: _an, ...rest } = c;
+              const { generatedBy: _g, manualOverride: _m, patternBase: _pb, between: _b, anchor: _an, ...rest } = c;
               ctx.comps()[nid] = { ...(rest as Component), id: nid, name: `${c.name} (piece ${i + 1})`, origin: 'manual', splitFrom: c.id, ops: pieceOps.map((o) => ({ ...o, id: ctx.id('op') })), rev: 1 };
               ctx.report.created.push(nid);
             }
@@ -512,7 +538,7 @@ function run(ctx: Ctx, cmd: Command): void {
       const miter = cmd.miter ?? 0, bevel = cmd.bevel ?? 0;
       const first = addOpTo(ctx, c, { type: 'crosscut', end: 'end', at: cmd.at, miter, bevel, measuredAt: 'center' }); if (!first) return;
       const nid = ctx.id('c');
-      const { generatedBy: _g, manualOverride: _m, between: _b, anchor: _an, ...rest } = c;
+      const { generatedBy: _g, manualOverride: _m, patternBase: _pb, between: _b, anchor: _an, ...rest } = c;
       const second = addOpTo(ctx, { ...(rest as Component), id: nid, ops: c.ops.map((o) => ({ ...o, id: ctx.id('op') })) }, { type: 'crosscut', end: 'start', at: cmd.at, miter: -miter, bevel: -bevel, measuredAt: 'center' });
       if (!second) return;
       ctx.put({ ...first.comp, name: `${c.name} (A)` });
@@ -528,7 +554,7 @@ function run(ctx: Ctx, cmd: Command): void {
       centers.forEach((near, i) => {
         if (i === 0) { ctx.put({ ...c, ops: [...c.ops, { type: 'keepPiece', id: ctx.id('op'), enabled: true, near }] }); return; }
         const nid = ctx.id('c');
-        const { generatedBy: _g, manualOverride: _m, between: _b, anchor: _an, ...rest } = c;
+        const { generatedBy: _g, manualOverride: _m, patternBase: _pb, between: _b, anchor: _an, ...rest } = c;
         ctx.comps()[nid] = { ...(rest as Component), id: nid, name: `${c.name} (piece ${i + 1})`, origin: 'manual', splitFrom: c.id, ops: [...c.ops.map((o) => ({ ...o, id: ctx.id('op') })), { type: 'keepPiece', id: ctx.id('op'), enabled: true, near }], rev: 1 };
         ctx.report.created.push(nid);
       });
