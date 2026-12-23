@@ -233,3 +233,59 @@ td input[type="text"], td select { min-height: 26px; padding: 2px 5px; }
 .tut-root button:focus-visible, .tut-root input:focus-visible { outline: 3px solid #0b63c5; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .tut-ring { animation: none; } .tut-card { transition: none; } }
 @media (max-height: 800px) { .tut-list li { padding: 6px 4px; } .tut-li-main { font-size: 13.5px; } .tut-li-main b { font-size: 15px; } }
+
+/* ───────────────────────── contextual viewport labels (src/annotate) ───────────────────────── */
+.ann-root { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; --c: #455a64; }
+.ann-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
+.ann-labels { position: absolute; inset: 0; }
+.ann-g path, .ann-g line { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.ann-g { --c: #455a64; }
+.ann-casing { stroke: #fff; stroke-width: 7; opacity: .85; }
+.ann-stroke { stroke: var(--c); stroke-width: 3; }
+.ann-main { stroke: var(--c); stroke-width: 5.5; }
+.ann-leader { stroke: #101820; stroke-width: 1.6; }
+.ann-dot { fill: #fff; stroke: var(--c); stroke-width: 3; }
+.role-primary { --c: #1565c0; }
+.role-secondary { --c: #d9480f; }
+.role-guide { --c: #6a1b9a; }
+.role-subject { --c: #263238; }
+.role-fresh { --c: #a15c00; }
+.role-candidate { --c: #455a64; }
+.role-requested { --c: #ffb300; }
+.role-keep { --c: #1b7f3a; }
+.role-waste { --c: #c62828; }
+.role-measure { --c: #ad1457; }
+/* each role also has its own line pattern, so nothing depends on colour alone */
+.role-secondary .ann-stroke { stroke-dasharray: 18 5; }
+.role-guide .ann-stroke { stroke-dasharray: 11 5 2 5; stroke-width: 2.5; }
+.role-fresh .ann-stroke { stroke-dasharray: 9 7; stroke: #ffc400; } .role-fresh .ann-casing { stroke: #4a3200; opacity: .9; }
+.role-candidate .ann-stroke, .role-subject .ann-stroke, .role-measure .ann-stroke { stroke-width: 2; } .role-candidate .ann-casing, .role-subject .ann-casing { stroke-width: 5; }
+.role-waste .ann-stroke { stroke-dasharray: 2 6; }
+.role-requested .ann-stroke { stroke-width: 4.5; } .role-requested .ann-casing { stroke: #3a2800; stroke-width: 9; opacity: .95; }
+.role-requested .ann-stroke { animation: ann-pulse 1.5s ease-in-out infinite; }
+@keyframes ann-pulse { 50% { stroke-width: 7; } }
+.ann-g.hot .ann-stroke { stroke-width: 5.5; } .ann-g.hot .ann-casing { stroke-width: 10; } .ann-g.hot .ann-leader { stroke-width: 2.6; }
+.ann-g.faded { opacity: .5; }
+.ann-label { position: absolute; left: 0; top: 0; display: flex; align-items: stretch; max-width: 268px; background: #fffdf8; color: #101820; border: 2px solid var(--c); border-radius: 5px; box-shadow: 0 1px 5px rgba(0,0,0,.35); font-size: 13px; line-height: 1.22; pointer-events: auto; cursor: default; user-select: none; }
+.ann-label.faded { opacity: .82; }
+.ann-label.hot { box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--c), 0 2px 8px rgba(0,0,0,.4); z-index: 3; }
+.ann-icon { flex: none; display: flex; align-items: center; justify-content: center; min-width: 22px; padding: 0 4px; background: var(--c); color: #fff; font-weight: 700; font-size: 13px; }
+.role-requested > .ann-icon, .role-fresh > .ann-icon { color: #201400; } .role-fresh.ann-label { --c: #ffc400; border-color: #7a4f00; } .role-requested.ann-label { border-color: #7a4f00; }
+.ann-body { display: flex; flex-direction: column; padding: 3px 8px 4px 7px; min-width: 0; }
+.ann-tag { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #37474f; white-space: nowrap; }
+.accepted .ann-tag { color: #17692f; }
+.ann-name { font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ann-note { font-size: 12px; color: #37474f; max-width: 228px; }
+.ann-hint { display: none; position: absolute; left: -2px; top: 100%; margin-top: 3px; background: #102a43; color: #fff; font-size: 12px; font-weight: 600; padding: 2px 7px; border-radius: 3px; white-space: nowrap; }
+.ann-label.selectable { cursor: pointer; }
+.ann-label.selectable:hover .ann-hint, .ann-label.selectable:focus-visible .ann-hint, .ann-label.role-requested .ann-hint { display: block; }
+.ann-label.selectable:hover, .ann-label.selectable:focus-visible { background: #fff7d6; outline: none; box-shadow: 0 0 0 3px #fff, 0 0 0 6px #ffb300, 0 2px 8px rgba(0,0,0,.4); z-index: 4; }
+.ann-banner { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 2; max-width: 78%; background: #3a2800; color: #fff; border-left: 6px solid #ffb300; padding: 6px 12px; border-radius: var(--radius); font-weight: 600; font-size: 13px; text-align: center; }
+/* the control that belongs to whatever is under the pointer in the drawing */
+.ann-linked { outline: 3px solid #ffb300 !important; outline-offset: 2px; background-color: #fff7d6 !important; }
+.slot-chip { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; margin-right: 5px; border-radius: 3px; background: var(--c); color: #fff; font-size: 10px; font-weight: 700; vertical-align: -2px; }
+.vp-tools button[aria-pressed="true"] { background: #102a43; color: #fff; border-color: #102a43; }
+.vp-tools button.small-text { font-size: 12px; padding: 4px 5px; }
+@media (prefers-reduced-motion: reduce) { .role-requested .ann-stroke { animation: none; } }
+
+.ann-label.ann-compact { max-width: 152px; } .ann-compact .ann-note { display: none; } .ann-compact .ann-tag, .ann-compact .ann-name { white-space: normal; overflow: visible; }

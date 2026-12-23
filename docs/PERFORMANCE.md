@@ -90,3 +90,24 @@ Measured 2026-12-23 with `npm run bench:tutorial` (raw figures in `benchmarks/tu
 - No blur, no post-processing, no extra render pass, no network.
 - Size: application script 1,040 kB → 1,187 kB (+147 kB, about +40 kB compressed); stylesheet 12 kB → 19 kB;
   portable `Timberwright.html` 2.70 MB → 2.86 MB.
+
+## Labels in the drawing: on versus off
+
+Measured 2026-12-23 with `npm run bench:labels` — Kristen's Deck (709 pieces), 1366×768, software WebGL (SwiftShader). Raw numbers: `docs/benchmarks/labels.json`.
+
+| State | Labels shown | Idle frames in 2 s | Idle label redraws in 2 s | Orbit avg ms | Orbit p95 ms | Label pass median ms | Label pass p95 ms | JS heap MB |
+|---|---|---|---|---|---|---|---|---|
+| Labels off | 0 | 0 | 0 | 31.3 | 45.9 | 0 | 0 | 11 |
+| Automatic, nothing to label | 0 | 0 | 0 | 34.2 | 45.9 | 0 | 0 | 11 |
+| Crosscut tool open, labels on | 7 | 0 | 0 | 35.4 | 46.6 | 1.1 | 1.6 | 11 |
+| Crosscut tool open, labels off | 0 | 0 | 0 | 31.5 | 41 | 0 | 0 | 11 |
+| Radial lines form, three circles to choose from | 11 | 0 | 0 | 35.8 | 47.6 | 4 | 5.2 | 12 |
+| "Selected objects" mode, all 709 pieces selected | 2 | 0 | 0 | 44.6 | 57.3 | 2.5 | 5.2 | 13 |
+
+- **Idle cost is zero**: no frames and no label redraws while nothing moves, in every state.
+- With nothing to label the layer holds no listeners and no frame callback; the difference between the first two
+  rows is run-to-run noise of software rendering (the same code runs).
+- The label pass (project, place, write SVG/HTML) runs only on frames the 3D view draws anyway. It was 14.7 ms in
+  the radial-lines case before the placement search was pruned; the figures above are after.
+- The orbit figure in the last row is dominated by the selection highlight of 709 pieces, which is not new.
+- All of this is software rendering in a test container, not the target laptop. See "Read this first" above.

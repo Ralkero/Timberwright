@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Viewport, viewportRef } from '../render/viewport';
 import { useApp } from '../state/store';
+import { LabelLayer, labelLayerRef, useLabels } from '../annotate';
 import { Plan2D } from './Plan2D';
 
 export function ViewportHost({ webgl }: { webgl: boolean }) {
@@ -14,9 +15,15 @@ export function ViewportHost({ webgl }: { webgl: boolean }) {
     if (!webgl || !host.current) return;
     const vp = new Viewport(host.current);
     viewportRef.current = vp;
-    return () => { vp.dispose(); viewportRef.current = null; };
+    const labels = new LabelLayer(vp);
+    labelLayerRef.current = labels;
+    return () => { labels.dispose(); labelLayerRef.current = null; vp.dispose(); viewportRef.current = null; };
   }, [webgl]);
   const vp = () => viewportRef.current;
+  const labelMode = useLabels((l) => l.mode);
+  const labelsHidden = useLabels((l) => l.hidden);
+  const labelsOn = labelMode !== 'off' && !labelsHidden;
+  const toggleLabels = () => { const l = useLabels.getState(); if (l.mode === 'off') l.setMode('auto'); else l.setHidden(!l.hidden); };
   return (
     <div className="vp-host" ref={host} data-testid="viewport">
       {!webgl && <Plan2D />}
@@ -25,6 +32,7 @@ export function ViewportHost({ webgl }: { webgl: boolean }) {
           <button type="button" title="Zoom in" aria-label="Zoom in" data-testid="vp-zoom-in" onClick={() => vp()?.zoom(1.25)}>+</button>
           <button type="button" title="Zoom out" aria-label="Zoom out" data-testid="vp-zoom-out" onClick={() => vp()?.zoom(0.8)}>−</button>
           <button type="button" title="Fit everything in view (F)" aria-label="Fit everything" data-testid="vp-fit" onClick={() => vp()?.fit()}>Fit</button>
+          <button type="button" className="small-text" title={labelsOn ? 'Hide the name labels in the drawing (L)' : 'Show the name labels in the drawing (L)'} aria-label="Show labels in the drawing" aria-pressed={labelsOn} data-testid="vp-labels" onClick={toggleLabels}>Labels</button>
         </div>
       )}
       {!webgl && <div className="vp-note">Plan view only — this computer's browser could not start 3D graphics. Sizes, cuts, lists and saving all still work.</div>}

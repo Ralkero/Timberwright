@@ -17,6 +17,8 @@
     "screenshots": "node scripts/screenshots.mjs",
     "screenshots:tutorial": "node scripts/tutorial-screenshots.mjs",
     "bench:tutorial": "node scripts/bench-tutorial.mjs",
+    "bench:labels": "node scripts/bench-labels.mjs",
+    "screenshots:labels": "node scripts/label-screenshots.mjs",
     "tauri": "tauri",
     "start": "node scripts/start.mjs",
     "package": "node scripts/package.mjs",

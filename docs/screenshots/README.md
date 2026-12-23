@@ -45,3 +45,32 @@ Each is the real application with the tutorial running over it.
 | Lesson complete (done with Show Me — and says so) | [65](65-tutorial-lesson-complete.png) |
 | "What's this?" help | [66](66-whats-this-help.png) |
 | 1920×1080 | [67](67-tutorial-1920x1080.png) |
+
+## Labels in the drawing — before and after
+
+`labels-before/` was captured from the build before the label system existed; `labels-after/` by
+`npm run screenshots:labels`, which carries out Lesson 8 through the ordinary controls and clicks the labels in the
+drawing by their visible text.
+
+| Stage | Before | After |
+|---|---|---|
+| Pool circle | [before](labels-before/01-pool-circle-and-offset-form.png) | [preview](labels-after/01a-pool-circle-preview.png), [added](labels-after/01b-pool-circle-added.png) |
+| Offset: which line? | [before](labels-before/01-pool-circle-and-offset-form.png) | [asked](labels-after/02a-offset-which-line.png), [preview](labels-after/02b-offset-preview.png), [added](labels-after/02c-offset-added.png) |
+| Segmented perimeter | [before](labels-before/02-ring-form.png) | [asked](labels-after/03a-ring-which-circle.png), [preview](labels-after/03b-ring-preview.png) |
+| Radial lines: inner circle | [before](labels-before/04-radial-inner-focused.png) | [asked](labels-after/04a-radial-inner-requested.png), [field focused](labels-after/04b-radial-inner-field-focused.png) |
+| Radial lines: outer circle | [before](labels-before/05-radial-outer-focused.png) | [asked](labels-after/04c-radial-inner-chosen-outer-requested.png), [field hovered](labels-after/04d-radial-outer-field-hovered.png) |
+| Radial layout | [before](labels-before/06-radial-layout.png) | [preview](labels-after/04e-radial-preview.png), [added](labels-after/04f-radial-layout.png) |
+| Fit between two corners | [before](labels-before/07-segment-fit-between.png) | [first](labels-after/07a-between-first-point.png), [both](labels-after/07b-between-both-points.png) |
+| Cut to a section line | [before](labels-before/08-cut-to-line.png) | [asked](labels-after/08a-cut-to-line-requested.png), [chosen](labels-after/08b-cut-line-chosen.png), [second](labels-after/08c-cut-second-line.png) |
+| Pattern round the pool | — | [around](labels-after/09a-pattern-around.png), [centre](labels-after/09b-pattern-centre.png) |
+| Circular trimming | [before](labels-before/09-trim-to-pool.png) | [asked](labels-after/11a-trim-boundary-requested.png), [pool: kept / removed](labels-after/11b-trim-pool-kept-removed.png), [edge: kept / removed](labels-after/11d-trim-edge-kept-removed.png) |
+| Completed walkway | [before](labels-before/11-completed-walkway.png) | [done](labels-after/13-completed-walkway.png) |
+
+Other tools (ordinary project, no lesson): [crosscut with miter](labels-after/20-crosscut-miter.png),
+[rip](labels-after/21-rip.png), [move](labels-after/22-move.png), [duplicate](labels-after/23-duplicate.png),
+[align](labels-after/24-align.png), [row pattern](labels-after/25-row-pattern.png),
+[Details: stock length](labels-after/26-details-stock-length-focused.png),
+[measure](labels-after/27-measure-two-points.png),
+[choosing with no lesson](labels-after/28-free-choice-inner-circle.png),
+[label hovered, field linked](labels-after/29-hover-label-links-field.png),
+[Settings](labels-after/30-settings-label-mode.png).

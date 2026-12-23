@@ -63,6 +63,32 @@ structure is sound or legal.
 - Progress is kept in the browser's storage for the address the program was opened from; the portable file and
   the installed program keep separate progress. If storage is blocked, progress lasts for the session only.
 
+## Labels in the drawing
+
+- A native drop-down list cannot tell the application which option the pointer is over, so options are not
+  highlighted one by one. Instead every choice is labelled in the drawing while the field is active, and can be
+  clicked there.
+- Labels that cannot be placed without overlapping another label, the tutorial card or the view's buttons are
+  left out, lowest priority first. In a small window with many labelled things some notes will be missing; the
+  thing being asked for is always tried first, and falls back to a short form (heading and name, no note).
+- At very small sizes (for example 1366×768 at 125% scaling with a lesson card open) the short label may sit
+  partly over its own circle.
+- Only geometry that can be seen can be pointed at. A label does not appear for something behind the camera,
+  outside the view or wholly under the tutorial card; outside a lesson the camera is never moved to find it.
+- The offset "Distance" arrow is drawn for offsets of circles and arcs only. "Kept / Removed" marks for Trim to
+  boundary are drawn for circular and regular-polygon boundaries only; other outlines show the boundary and the
+  boards without the two marks.
+- "Add a piece" forms show no placement preview, so they have nothing to label before the piece exists.
+- A group of more than 40 pieces is outlined by its 40 pieces nearest the middle, with one label for the group.
+  Individual labels are never drawn for hundreds of pieces.
+- Notch and Drill label the board and its start end; the notch or hole itself is shown by the existing waste
+  preview, not by a separate outline.
+- Label positions are recalculated on every redraw and favour staying put, but a label can still jump to another
+  side of its geometry when the camera moves a long way.
+- The label mode is a per-computer preference; it is not stored in the project file.
+- Tested with mouse and keyboard in Chromium only. Touch and screen readers were not tested; labels have button
+  roles and text, but no claim is made about screen-reader usability.
+
 ## Files
 
 - Opened as a plain file (portable copy), Save downloads to the Downloads folder each time rather than writing back

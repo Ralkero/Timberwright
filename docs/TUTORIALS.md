@@ -120,6 +120,27 @@ While practising:
   practice project so that it appears to work.
 - Short sentences, trade words, one action per step.
 
+## Labels in the drawing
+
+A step can name geometry in the 3D view:
+
+```ts
+labels: (c) => [{ geo: { ref: poolCircle(c).id }, as: 'Inner circle', choose: 'ref-source', note: 'Pool wall — section lines start here' }],
+frame: 'keep',
+```
+
+- `labels` returns plain data (`StepLabel`, `src/annotate/types.ts`). Look geometry up from the practice project
+  by type, name or relationship — never a fixed id or coordinate.
+- `choose` + `as` tie a label to a form field (its `data-testid` and its caption): the label asks "Choose as …"
+  while that field is the next one to fill and is confirmed with ✓ once filled. Clicking it calls the field's own
+  handler; the step still completes only through its ordinary `done` check.
+- `pickLabels(points, names)` in `lessons/kit.ts` labels points to click ("Corner 1", "Corner 2").
+- `frame: 'keep'` glides the camera, keeping its direction, so that everything labelled is in the part of the view
+  the card leaves free. Requires `labels`.
+- Steps with labels leave the drawing undimmed.
+
+Full description: [VIEWPORT_LABELS.md](VIEWPORT_LABELS.md).
+
 ## Touch points outside `src/tutorial/`
 
 | Where | What |

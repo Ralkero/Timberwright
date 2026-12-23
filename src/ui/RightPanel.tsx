@@ -1,5 +1,6 @@
+import { useAnnots } from '../annotate';
 import { useMemo } from 'react';
-import { qToHPR, v } from '../core/math';
+import { qToHPR, toWorld, v, type Vec3 } from '../core/math';
 import { describeOp } from '../core/geometry/machining';
 import { evaluate, kernelReady } from '../core/geometry/solid';
 import { resolveRef, polygonMetrics } from '../core/geometry/reference';
@@ -82,6 +83,18 @@ function One({ c }: { c: Component }) {
   const bound = Object.values(p.measurements).filter((m) => m.bindings.some((x) => x.target === 'component' && x.id === c.id));
   const round = c.stock.shape !== 'box';
   const dis = !!c.locked;
+  // point at the dimension a field controls while that field is hovered or has the keyboard focus
+  useAnnots(() => {
+    const L = c.stock.length, w = c.stock.width, t = c.stock.thickness;
+    const W = (x: number, y: number, z: number): Vec3 => toWorld(c.placement, [x, y, z]);
+    return [
+      { key: 'len', geo: { segment: [W(0, 0, t), W(L, 0, t)], arrow: true }, label: `Stock length ${fmt(L)}`, note: 'From the start end to the far end', role: 'measure', when: 'active', field: 'prop-length', priority: 9 },
+      { key: 'wid', geo: { segment: [W(0, 0, t), W(0, w, t)] }, label: `${round ? 'Diameter' : 'Width'} ${fmt(w)}`, note: round ? 'Across the round' : 'Across the wide face', role: 'measure', when: 'active', field: 'prop-width', priority: 9 },
+      { key: 'thk', geo: { segment: [W(0, 0, 0), W(0, 0, t)] }, label: `Thickness ${fmt(t)}`, note: 'Through the board', role: 'measure', when: 'active', field: 'prop-thickness', priority: 9 },
+      { key: 'pos', geo: { point: W(0, 0, 0) }, label: 'Start corner', note: 'The position numbers locate this corner', role: 'guide', when: 'active', field: ['prop-pos-x', 'prop-pos-y', 'prop-pos-z'], priority: 9 },
+      { key: 'start', geo: { piece: c.id, part: 'start' }, label: 'Start end', note: 'Lengths and cuts are measured from this end', role: 'guide', when: 'active', field: ['prop-length', 'prop-pos-x', 'prop-pos-y', 'prop-pos-z', 'prop-heading'], priority: 7 },
+    ];
+  }, [c.id, c.stock, c.placement, fmt, round]);
   return (
     <>
       <h3>{KIND_LABEL[c.kind]}{c.locked && <span className="tag">Locked</span>}{c.generatedBy && <span className="tag blue">Pattern copy</span>}{c.manualOverride && <span className="tag warn">Hand-edited</span>}</h3>

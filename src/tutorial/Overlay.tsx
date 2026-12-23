@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { viewportRef } from '../render/viewport';
+import { labelLayerRef } from '../annotate/layer';
 import { saveProject } from '../state/files';
 import { useApp } from '../state/store';
 import {
@@ -85,6 +86,7 @@ function measure(step: Step | null): Measured {
       if (vp && hostRect) for (const p of pts) { const s = vp.screenOfPoint(p); if (s.x >= hostRect.left && s.x <= hostRect.right && s.y >= hostRect.top && s.y <= hostRect.bottom) { m.dots.push({ x: Math.round(s.x), y: Math.round(s.y) }); m.anchor ??= { left: s.x - 14, top: s.y - 14, right: s.x + 14, bottom: s.y + 14 }; } }
     }
   }
+  if (step.labels) wantView = true; // labelled geometry must stay bright
   if (wantView && hostRect) m.holes.push(hostRect);
   if (missed && !m.anchor) m.missing = missed; // only when nothing at all can be pointed at
   const round = (r: Rect): Rect => ({ left: Math.round(r.left), top: Math.round(r.top), right: Math.round(r.right), bottom: Math.round(r.bottom) });
@@ -204,6 +206,8 @@ function LessonOverlay() {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && more) setMore(false); };
     window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey);
   }, [more]);
+  // the card may have moved or changed size: let the drawing's labels make room for it
+  useEffect(() => { labelLayerRef.current?.refresh(); });
   if (!lesson || !step) return null;
   const total = lesson.steps.length;
   const pos = placeCard(size.w, size.h, win.w, win.h, m.anchor, [...m.rings, ...m.dots.map((d) => ({ left: d.x - 22, top: d.y - 34, right: d.x + 22, bottom: d.y + 22 }))], step.place);

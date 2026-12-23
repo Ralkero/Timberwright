@@ -62,6 +62,35 @@ the screen back the way it started.
 
 The round dial at the bottom right of the drawing shows which way is **Up**, **Right** and **Back**.
 
+## 2a. Labels in the drawing
+
+While a tool is open, Timberwright writes names **on the drawing** so you never have to guess which line a box
+in a form means.
+
+- When a form asks for a layout line — *Inner circle*, *Offset from*, *Boundary*, *Cut along* — every line you
+  may choose is named in the drawing with the same name the form's list shows. A dark strip at the bottom of the
+  drawing says what is being asked for. **Click the label, click the line itself, or pick from the list** — they
+  all do the same thing.
+- Once chosen, the label is headed with the box it filled and a check mark: `INNER CIRCLE ✓  Circle 1`.
+- Point at a box in a form (or Tab to it) and the thing it controls stands out in the drawing; the rest fades a
+  little. Point at a labelled line and its box in the form, and its row in the Layout list, are outlined.
+- Something that cannot be used says so — "Cannot be used as Inner circle" — and clicking it changes nothing.
+- Cutting tools mark the **cut line**, the **start end** that distances are measured from, what is **Kept** (green,
+  ✓) and what is **Waste** or **Removed** (red, dotted, ✕). An angled cut also marks the long point and short point.
+- Each kind of label has its own line style and symbol as well as its own colour:
+  solid blue ● first reference · dashed orange ◆ second reference · dash-dot purple ✛ centres, axes, guide lines ·
+  heavy amber ➤ the one to choose now, or the cut line · green ✓ kept · dotted red ✕ removed ·
+  magenta ↔ a dimension · amber ✦ a preview of what will be added.
+- In a lesson, the one thing to choose is amber and says **Choose as …**; anything else on screen says what it is
+  and that it is not the one.
+
+**Turning them down or off.** *Settings → Labels in the drawing*: **Automatic** (the default), **Tutorial only**,
+**Selected objects**, **Off**. The **Labels** button at the top left of the drawing, or the **L** key, hides them
+for the moment and brings them back. The choice is remembered on this computer. With labels off every form still
+works from its lists.
+
+If there is no room for a label without covering another, the less important one is left out.
+
 ## 3. Looking around
 
 | To | Do this |
@@ -162,7 +191,8 @@ Three build on others and keep following them:
 1. *Layout → Circle*: centre and diameter of the pool.
 2. *Offset*: 36" outside it.
 3. *Regular polygon* on the offset circle: number of sections.
-4. *Radial lines*: same number — these are the section joints.
+4. *Radial lines*: same number — these are the section joints. (*Inner circle* = the pool circle, *Outer circle* =
+   the polygon. Each is named in the drawing; click its label.)
 5. *Build → Beam*, then *Modify → Fit between* two neighbouring corners of the polygon.
 6. *Cut → Cut to line* at each end against the radial lines — this makes the miters.
 7. *Modify → Radial pattern* around the circle's centre.
@@ -215,6 +245,7 @@ computer shuts down, it offers the copy back next time. Still — save often, an
 | F | zoom to the selection (or everything) |
 | M / R / T | move / rotate / tape measure |
 | H | hide the selection |
+| L | hide / show the labels in the drawing |
 | Ctrl+A / Ctrl+D | select everything / duplicate |
 
 ## 14. If it is slow

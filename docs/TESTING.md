@@ -5,7 +5,7 @@ rendering). Nothing has been run on Windows.
 
 ## Unit tests — `npm test`
 
-5 files, **132 tests, all passing**.
+6 files, **150 tests, all passing**.
 
 | File | Covers |
 | --- | --- |
@@ -17,7 +17,7 @@ rendering). Nothing has been run on Windows.
 
 ## Browser tests — `npm run test:e2e`
 
-Playwright, 1366×768, real clicks and typing against the production build. **33 tests, all passing** (14 application, 19 tutorial). About 8 minutes.
+Playwright, 1366×768, real clicks and typing against the production build. **49 tests, all passing** (14 application, 19 tutorial, 16 viewport labels). About 9 minutes.
 
 | Demonstration | Test |
 | --- | --- |
@@ -55,6 +55,34 @@ they read progress only to assert on it.
 
 Lessons 5, 7 and 10 are covered by the every-lesson sweep (their checks pass on the results of the real controls
 operated by Show Me) but have no test that performs them by hand.
+
+### Labels in the drawing — `e2e/labels.spec.ts`
+
+Geometry is identified the way a person does it: by the words on the label in the drawing. Internal ids are read
+back only afterwards, to check the label named the right thing.
+
+| Requirement | Test |
+| --- | --- |
+| Circle identification; label name equals the list's option; label click fills the field; nothing is added by choosing | candidates carry the names from the list |
+| Concentric circles labelled apart; each leader ends on its own circle (anchor accuracy ≤ 2.5 px); inner / outer told apart; non-candidates not offered | concentric circles |
+| Hover sync and keyboard-focus sync, control → drawing and drawing → control and list row | hover and keyboard focus |
+| Clicking the line itself; invalid selection explained and refused; camera and selection untouched | clicking the line itself |
+| Camera movement: orbit drag, wheel zoom, view presets, perspective and parallel, side panel closed/open, window resize | orbit, zoom, projection change |
+| Label cleanup when the tool closes; object deletion; undo / redo; geometry regeneration after a resize | labels go when the operation ends |
+| No redraw while idle; highlighting leaves the project file and undo history byte-identical | an idle screen draws nothing |
+| The four modes; Labels button; L key; preference restored after a restart | label visibility |
+| Other tools: crosscut (incl. long / short point and cut-line position), move, duplicate, align, row pattern, Details dimensions on focus, measuring | other tools |
+| Lesson 8 start to finish, every circle, line and corner chosen by clicking its label; choosing never completes a step; all exercises recorded as done by hand | lesson 8 through the viewport labels |
+| A wrong choice does not complete the step; labels clear on step change and on exit | a wrong choice |
+| 1366×768, 1920×1080, and the CSS sizes those give at 125% and 150% scaling: no overlaps, nothing under the card, requested circle wholly visible, no clipped names | labels stay readable (×4) |
+| Portable file from `file://`, network blocked; preference survives a restart | portable copy, offline |
+
+Unit tests for the engine are in `tests/annotate.test.ts` (18): anchors, concentric separation, deleted and
+regenerated geometry, placement rules, and a check that the engine's source names no lesson geometry.
+
+Not covered: lessons 4 and 7 point labels have no dedicated assertion beyond the every-lesson sweep; rotate,
+fit-between (outside lesson 8), radial pattern (outside lesson 8), notch, drill, rip and split labels are exercised
+by the screenshot script but have no assertions; touch and screen readers.
 
 ## Benchmark — `npm run bench`
 

@@ -1,6 +1,6 @@
 import { measurePractice } from '../practice';
 import type { Ctx, Lesson } from '../types';
-import { P, PTS, U, all, info, lengthIn, near, onlySel, openTool, panels, pickAt, selectByName, selectTool, tab, typeIn } from './kit';
+import { P, PTS, U, all, info, pickLabels, lengthIn, near, onlySel, openTool, panels, pickAt, selectByName, selectTool, tab, typeIn } from './kit';
 import { parseLength } from '../../core/units/length';
 
 const B = 'Practice board', SHIM = 'Steel shim plate';
@@ -25,19 +25,19 @@ export const lesson4: Lesson = {
     info('intro', 'A tape that never sags', 'Three practice pieces: a board, a short post and a steel plate. First the tape, then typing sizes.', undefined, { place: 'center' }),
     { id: 'tape', kind: 'button', title: 'Pick up the tape', body: 'The tape is the **Distance** tool on the **Measure** tab.', action: 'Click **Measure**, then **Distance**.', target: [U('tool-measure'), U('tab-measure')], place: 'bottom',
       done: (c) => c.app.tool === 'measure', showMe: async (c) => { await openTool(c, 'Measure', 'measure'); } },
-    { id: 'measure-board', kind: 'measure', title: 'Measure the board', body: 'Click one point, then another. As the pointer nears a corner it **snaps** to it and a marker shows what it found.', action: 'Click the two marked corners — one at each end of the board.', target: PTS(ENDS), place: 'top',
+    { id: 'measure-board', labels: pickLabels(ENDS, [['Corner at the start end', 'Click here first'], ['Corner at the far end', 'Then click here']]), kind: 'measure', title: 'Measure the board', body: 'Click one point, then another. As the pointer nears a corner it **snaps** to it and a marker shows what it found.', action: 'Click the two marked corners — one at each end of the board.', target: PTS(ENDS), place: 'top',
       require: (c) => { if (c.app.tool !== 'measure') c.app.setTool('measure'); },
       done: (c) => { const d = lengthIn(c, 'measure-distance'); return d !== null && near(d, len(c), 0.07); },
       wrong: (c) => { const d = lengthIn(c, 'measure-distance'); if (d === null) return null; return near(d, 5.5, 0.07) ? 'That is the width of the board, 5-1/2". Click one corner at each END of the board.' : `That reads ${c.text('measure-distance')}. Click the two marked corners, one at each end.`; },
       hint: 'Move the pointer close to a corner and wait for the marker to jump onto it, then click.',
       showMe: async (c) => { if (c.app.tool !== 'measure') c.app.setTool('measure'); const [a, b] = ENDS(c); if (a && b) { await pickAt(c, a); await pickAt(c, b); } } },
     info('read', 'Reading the tape', '**Straight distance** is point to point. **Level** is the distance along the ground, and **Rise** is the height difference — the two you need for stairs and slopes.', U('measure-readout'), { place: 'left' }),
-    { id: 'measure-rise', kind: 'measure', title: 'Measure a height', body: 'Heights are measured the same way.', action: 'Click the bottom corner of the post, then the top corner directly above it.', target: PTS(() => [[120, 0, 0], [120, 0, 36]]), place: 'left',
+    { id: 'measure-rise', labels: pickLabels(() => [[120, 0, 0], [120, 0, 36]], [['Bottom corner of the post', 'Click here first'], ['Top corner, directly above', 'Then click here']]), kind: 'measure', title: 'Measure a height', body: 'Heights are measured the same way.', action: 'Click the bottom corner of the post, then the top corner directly above it.', target: PTS(() => [[120, 0, 0], [120, 0, 36]]), place: 'left',
       require: (c) => { if (c.app.tool !== 'measure') c.app.setTool('measure'); },
       done: (c) => { const d = lengthIn(c, 'measure-distance'); return d !== null && near(d, 36, 0.07); },
       wrong: (c) => { const d = lengthIn(c, 'measure-distance'); return d === null || near(d, len(c), 0.07) ? null : `That reads ${c.text('measure-distance')}. The post is 3' 0" tall — click the two marked corners.`; },
       showMe: async (c) => { if (c.app.tool !== 'measure') c.app.setTool('measure'); await pickAt(c, [120, 0, 0]); await pickAt(c, [120, 0, 36]); } },
-    { id: 'angle', kind: 'measure', title: 'Measure an angle', body: 'The **Angle** tool takes three clicks: a point on one arm, the corner, then a point on the other arm.', action: 'Click **Angle**, then the three marked points in order: 1, 2, 3.', target: [PTS(() => [[96, 0, 0], [0, 0, 0], [0, 5.5, 0]]), U('tool-measure-angle')], place: 'top', require: tab('Measure'),
+    { id: 'angle', labels: pickLabels(() => [[96, 0, 0], [0, 0, 0], [0, 5.5, 0]], [['Far end of the board', 'A point on one arm'], ['The corner', 'The angle is measured here'], ['Other edge', 'A point on the other arm']]), kind: 'measure', title: 'Measure an angle', body: 'The **Angle** tool takes three clicks: a point on one arm, the corner, then a point on the other arm.', action: 'Click **Angle**, then the three marked points in order: 1, 2, 3.', target: [PTS(() => [[96, 0, 0], [0, 0, 0], [0, 5.5, 0]]), U('tool-measure-angle')], place: 'top', require: tab('Measure'),
       done: (c) => c.app.tool === 'measure-angle' && /(^|\D)90\.00°/.test(c.text('measure-readout') ?? ''),
       wrong: (c) => { const t = c.text('measure-readout'); return c.app.tool === 'measure-angle' && t && /°/.test(t) ? 'A square corner reads 90.00°. Click the far end of the board, then the corner, then the other edge.' : null; },
       showMe: async (c) => { await openTool(c, 'Measure', 'measure-angle'); await pickAt(c, [96, 0, 0]); await pickAt(c, [0, 0, 0]); await pickAt(c, [0, 5.5, 0]); } },

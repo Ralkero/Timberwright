@@ -1,3 +1,4 @@
+import { labelLayerRef, useLabels } from './annotate';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import wasmUrl from 'manifold-3d/manifold.wasm?url';
@@ -36,4 +37,4 @@ void readAutosave().then((rec) => {
 startAutosave();
 
 // Hooks for the automated tests and the benchmark script. They expose only what the interface itself uses.
-(window as unknown as Record<string, unknown>).__timberwright = { useApp, useTutor, viewportRef, autosaveNow, execute, evaluate, toWorld, serializeProject, parseProject, buildInventory, runChecks };
+(window as unknown as Record<string, unknown>).__timberwright = { useApp, useTutor, useLabels, labelLayerRef, viewportRef, autosaveNow, execute, evaluate, toWorld, serializeProject, parseProject, buildInventory, runChecks };

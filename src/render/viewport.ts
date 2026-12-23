@@ -767,12 +767,9 @@ export class Viewport {
       }
       const dn = this.down; this.down = null;
       if (!dn || dn.button !== 0 || Math.hypot(ev.clientX - dn.x, ev.clientY - dn.y) > 5) return;
-      if (s.pick) {
-        const snap = this.snapAt(ev, undefined, this.measurePts[this.measurePts.length - 1]);
-        const info: SnapInfo = { point: snap.point, kind: snap.kind, label: snap.label, ...(snap.componentId ? { componentId: snap.componentId } : {}), ...(snap.refPoint ? { refPoint: snap.refPoint } : {}), ...(snap.refId ? { refId: snap.refId } : {}), ...(snap.refIndex !== undefined ? { refIndex: snap.refIndex } : {}) };
-        s.pick.onPick(info);
-        return;
-      }
+      if (s.pick) { this.pickAtClient(ev.clientX, ev.clientY, ev.shiftKey); return; }
+      // a labelled layout line that a form is asking for takes the click (see src/annotate)
+      if (this.labelClick?.(ev)) return;
       const ray = this.rayAt(ev);
       const hit = pickComponent(ray, this.entries);
       if (hit) { s.select([hit.id], ev.shiftKey || ev.ctrlKey || ev.metaKey); return; }
@@ -787,6 +784,16 @@ export class Viewport {
     el.addEventListener('pointerleave', () => { if (this.hoverId) { this.hoverId = null; this.outline([], this.hoverLines); this.invalidate(); } });
     el.addEventListener('contextmenu', (ev) => ev.preventDefault());
   }
+  /** Answer the current "click a point" request with whatever snaps at this place — the one path every pick takes. */
+  pickAtClient(clientX: number, clientY: number, shiftKey = false): boolean {
+    const s = useApp.getState(); if (!s.pick) return false;
+    const snap = this.snapAt({ clientX, clientY, shiftKey }, undefined, this.measurePts[this.measurePts.length - 1]);
+    const info: SnapInfo = { point: snap.point, kind: snap.kind, label: snap.label, ...(snap.componentId ? { componentId: snap.componentId } : {}), ...(snap.refPoint ? { refPoint: snap.refPoint } : {}), ...(snap.refId ? { refId: snap.refId } : {}), ...(snap.refIndex !== undefined ? { refIndex: snap.refIndex } : {}) };
+    s.pick.onPick(info);
+    return true;
+  }
+  /** Set by the label layer: return true to take a plain click (a labelled line being chosen for a form field). */
+  labelClick: ((ev: { clientX: number; clientY: number }) => boolean) | null = null;
   /** Called while a point is being picked (lets tool panels show live measurements). */
   onHoverPoint: ((s: SnapCandidate) => void) | null = null;
 
@@ -888,6 +895,45 @@ export class Viewport {
   }
   screenOfPoint(p: Vec3): { x: number; y: number } { const sp = this.toScreen(p); const rect = this.renderer.domElement.getBoundingClientRect(); return { x: sp.x + rect.left, y: sp.y + rect.top }; }
   renderNow() { this.needsRender = true; }
+
+  // ───────────────────────── label hooks (used by src/annotate; inert otherwise) ─────────────────────────
+  /** Where a world point falls in the view, in pixels from the view's top-left corner. */
+  projectPoint(p: Vec3): { x: number; y: number; behind: boolean } { return this.toScreen(p); }
+  get canvas(): HTMLCanvasElement { return this.renderer.domElement; }
+  get host(): HTMLElement { return this.container; }
+  /** Make the ordinary layout lines fainter so emphasised ones stand out. One uniform; no material is cloned. */
+  setRefDim(on: boolean) {
+    const m = this.refLines.material as THREE.LineBasicMaterial; const o = on ? 0.32 : 0.9;
+    if (m.opacity !== o) { m.opacity = o; this.invalidate(); }
+  }
+  /**
+   * Move the camera so these points fill the given part of the view (pixels from the view's top-left), looking
+   * from `dir` (or the present direction). Used to bring labelled geometry out from under a tutorial card.
+   */
+  frameInto(points: Vec3[], free: { left: number; top: number; right: number; bottom: number }, dir?: Vec3, instant = false) {
+    if (!points.length) return;
+    const W = this.container.clientWidth || 1, H = this.container.clientHeight || 1;
+    const wf = Math.max(80, free.right - free.left), hf = Math.max(80, free.bottom - free.top);
+    const box = new THREE.Box3(); for (const p of points) box.expandByPoint(new THREE.Vector3(...p));
+    const c = box.getCenter(new THREE.Vector3());
+    const d = dir ? new THREE.Vector3(...dir).normalize() : this.camera.position.clone().sub(this.controls.target).normalize();
+    const f = d.clone().negate();
+    let right = new THREE.Vector3().crossVectors(f, new THREE.Vector3(0, 0, 1));
+    if (right.lengthSq() < 1e-8) right = new THREE.Vector3(1, 0, 0); right.normalize();
+    const up = new THREE.Vector3().crossVectors(right, f).normalize();
+    let ex = 1, ey = 1, ez = 0;
+    for (const p of points) { const q = new THREE.Vector3(...p).sub(c); ex = Math.max(ex, Math.abs(q.dot(right))); ey = Math.max(ey, Math.abs(q.dot(up))); ez = Math.max(ez, q.dot(d)); }
+    const tan = Math.tan((this.persp.fov * Math.PI) / 360), aspect = W / H;
+    const half = Math.max(ey / (hf / H), ex / (aspect * (wf / W))) * 1.12; // half-height of the view at the target
+    const ortho = this.camera === this.orthoCam;
+    const dist = ortho ? Math.max(200, this.camera.position.distanceTo(this.controls.target)) : half / tan + ez;
+    const wpp = (2 * (ortho ? half : dist * tan)) / H;
+    const fx = (free.left + free.right) / 2, fy = (free.top + free.bottom) / 2;
+    const target = c.clone().addScaledVector(right, (W / 2 - fx) * wpp).addScaledVector(up, (fy - H / 2) * wpp);
+    const pos = target.clone().addScaledVector(d, dist);
+    if (ortho) { this.orthoHalf = half; this.orthoCam.zoom = 1; }
+    this.moveCamera(pos.toArray() as Vec3, target.toArray() as Vec3, instant || ortho);
+  }
 
   // ───────────────────────── guide hooks (used by the tutorial; inert otherwise) ─────────────────────────
   /** Called after every drawn frame. Nothing is drawn or called while the view is idle. */

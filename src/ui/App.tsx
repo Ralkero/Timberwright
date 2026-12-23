@@ -9,6 +9,7 @@ import type { Precision } from '../core/units/length';
 import { isDirty, useApp, type DisplayMode, type ToolId } from '../state/store';
 import { clearAutosave, downloadText, duplicateProject, newProject, openProjectText, saveProject } from '../state/files';
 import { viewportRef, type ViewPreset } from '../render/viewport';
+import { LABEL_MODES, useLabels } from '../annotate';
 import { Bottom, PRELIM } from './Bottom';
 import { LeftPanel } from './LeftPanel';
 import { RightPanel } from './RightPanel';
@@ -122,6 +123,7 @@ function SettingsRibbon({ onDialog }: { onDialog: (d: string) => void }) {
   const st = useApp();
   const dispatch = useApp((s) => s.dispatch);
   const upd = (patch: Partial<typeof p.settings>) => dispatch({ type: 'updateSettings', patch }, 'Settings');
+  const labelMode = useLabels((l) => l.mode);
   return (<div className="ribbon" data-testid="ribbon-settings">
     <Grp label="Sizes">
       <label>Show to nearest</label>
@@ -132,6 +134,9 @@ function SettingsRibbon({ onDialog }: { onDialog: (d: string) => void }) {
       <Toggle id="set-grid" on={p.settings.gridVisible} onChange={(gridVisible) => upd({ gridVisible })}>Grid</Toggle>
       <div style={{ width: 90 }}><LengthInput id="set-grid-spacing" value={p.settings.gridSpacing} min={1e-6} onCommit={(gridSpacing) => upd({ gridSpacing })} /></div>
       <Toggle id="set-snap" on={st.snapping} onChange={(snapping) => st.set({ snapping })} title="Snap to corners, edges, centres and layout lines. Hold Shift to switch it off for one click.">Snapping</Toggle>
+    </Grp>
+    <Grp label="Labels in the drawing">
+      <span title="Automatic: name labels appear for whatever the open tool, form or lesson is asking about. Tutorial only: only during a lesson. Selected objects: only what is selected. Off: none."><Select id="set-labels" value={labelMode} onChange={(m) => useLabels.getState().setMode(m)} options={LABEL_MODES} /></span>
     </Grp>
     <Grp label="Graphics">
       <Select id="set-graphics" value={st.graphics} onChange={(graphics) => st.set({ graphics })} options={[['performance', 'Performance'], ['balanced', 'Balanced'], ['high', 'High quality']] as const} />
@@ -265,6 +270,7 @@ export function App({ webgl }: { webgl: boolean }) {
       if (e.key === 'Escape') { if (s.pick) { s.pick.onCancel?.(); s.requestPick(null); } else if (s.tool !== 'select') s.setTool('select'); else { s.select([]); s.selectRef(null); } return; }
       if ((e.key === 'Delete' || e.key === 'Backspace') && s.selection.length) { e.preventDefault(); s.dispatch({ type: 'delete', ids: s.selection }, 'Delete'); return; }
       if (k === 'f') { viewportRef.current?.fit(s.selection.length ? s.selection : undefined); return; }
+      if (k === 'l') { const l = useLabels.getState(); if (l.mode === 'off') l.setMode('auto'); else l.setHidden(!l.hidden); return; }
       if (k === 'm') { s.setTool('move'); return; }
       if (k === 'r') { s.setTool('rotate'); return; }
       if (k === 't') { s.setTool('measure'); return; }

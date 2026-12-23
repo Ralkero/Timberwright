@@ -122,3 +122,21 @@ Everything was verified in a Linux container with software rendering. Nothing wa
 | Lessons 5, 7, 10 | Completed in tests through Show Me only (every step's check passes on the real result); not yet driven by hand in a test |
 | "What's this?" help and tooltips | Done (about 100 controls) |
 | Trial by a real first-time user; Windows; touchpad; high display scaling; screen reader | **Not done** |
+
+## Labels in the drawing (added 2026-12-23, unreleased)
+
+| Item | Status |
+|---|---|
+| Screen-space labels with leaders and markers, projected from 3D anchors | Done |
+| Automatic placement: no overlaps, inside the view, clear of the tutorial card and view buttons, priority-based suppression | Done |
+| Fields that take a layout line: candidates named in the drawing, click label / line / list | Done |
+| Control ↔ geometry linking by hover and keyboard focus, both directions | Done |
+| Per-option highlighting inside native drop-downs | Not possible; candidates are labelled in the drawing instead |
+| Roles distinguished by line pattern, marker and icon as well as colour | Done |
+| Labels for layout, move, rotate, duplicate, align, fit between, patterns, all cuts, measuring, Details dimensions | Done (see docs/VIEWPORT_LABELS.md for the exact list and gaps) |
+| Kept / removed marks | Crosscut, rip, split; trim to circular / polygonal boundary. Not for other outlines |
+| Declarative labels per tutorial step, merged with the tool's own | Done (lessons 4, 7, 8) |
+| Framing a step's geometry into the part of the view the card leaves free | Done |
+| Modes: Automatic, Tutorial only, Selected objects, Off; Labels button and L key; remembered | Done |
+| Works offline in release/Timberwright.html | Done, tested from file:// with the network blocked |
+| Touch input, screen readers | Not tested |

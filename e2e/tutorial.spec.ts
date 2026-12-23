@@ -517,6 +517,7 @@ test.describe('lesson 8 — circular pool walkway, built by hand', () => {
     const errors = await open(page, 'pool-walkway');
     const refs = () => read(page, (tw: TW) => Object.values(tw.useApp.getState().project.references) as any[]);
     await nextInfo(page, 'intro');
+    await waitStep(page, 'overhead'); await page.getByTestId('tab-view').click(); await page.getByTestId('view-overhead').click(); await finished(page);
     await waitStep(page, 'circle');
     await page.getByTestId('tab-layout').click(); await page.getByTestId('tool-ref-circle').click();
     await type(page, 'ref-diameter', '18ft'); await page.getByTestId('ref-add').click(); await finished(page);
@@ -536,7 +537,6 @@ test.describe('lesson 8 — circular pool walkway, built by hand', () => {
     await page.getByTestId('tool-ref-radial').click(); await page.getByTestId('ref-source').selectOption(circle); await page.getByTestId('ref-outer').selectOption(ring);
     await type(page, 'ref-count', '12'); await page.getByTestId('ref-add').click(); await finished(page);
     const radial = (await refs())[3].id;
-    await waitStep(page, 'overhead'); await page.getByTestId('tab-view').click(); await page.getByTestId('view-overhead').click(); await finished(page);
     await waitStep(page, 'rim'); await page.getByTestId('tab-build').click(); await page.getByTestId('tool-add-rim').click(); await page.getByTestId('add-place').click(); await finished(page);
     // fit the rim between two ring corners by clicking the marked layout points in the view
     await waitStep(page, 'between');

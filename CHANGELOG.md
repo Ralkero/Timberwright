@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased — labels in the drawing (2026-12-23)
+
+Not released. Awaiting review.
+
+- Contextual labels in the 3D view: the thing a form field, tool or lesson step refers to is named in the drawing,
+  with a leader line to the exact circle, line, point, end or board. Names match the form's own lists.
+- Fields that take a layout line can be filled by clicking the label or the line itself, as well as from the list.
+  All three use the same selection code; a line that cannot be used says so and changes nothing.
+- Hovering or tabbing to a control emphasises its geometry; hovering labelled geometry outlines its control and its
+  row in the Layout / Parts list.
+- Kept / removed sides are stated for crosscuts, rips, splits and trims to a circular or polygonal boundary.
+- Lesson 8 (circular walkway) names every circle, line and corner at every stage; lessons 4 and 7 gained point
+  labels. Lesson 8 now starts by looking straight down (the "overhead" step moved to the front; 22 steps as before).
+- Settings → Labels in the drawing: Automatic, Tutorial only, Selected objects, Off. "Labels" button and the L key
+  hide and show them for the moment. Remembered on this computer.
+- No change to construction geometry, the project file format or the examples. No new measuring abilities.
+- Details: docs/VIEWPORT_LABELS.md.
+
 ## Unreleased — interactive tutorial (2026-12-23)
 
 Not released. Awaiting review of the implementation and test results.

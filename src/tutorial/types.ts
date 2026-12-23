@@ -6,6 +6,7 @@ import type { Vec3 } from '../core/math';
 import type { Component, Project } from '../core/model/types';
 import type { AppState } from '../state/store';
 import type { Viewport } from '../render/viewport';
+import type { StepLabel } from '../annotate/types';
 
 /** What kind of thing a step asks for. Used for reporting and tests; validation is always the `done` predicate. */
 export type StepKind =
@@ -69,6 +70,14 @@ export interface Step {
   showMe?: (c: Ctx) => void | Promise<void>;
   /** Where the camera should be so the target can be seen. Only applied if the target is not already in view. */
   camera?: (c: Ctx) => CameraPose | null;
+  /**
+   * Name things in the drawing for this step: which circle, line, point or board the words mean. Declarative —
+   * the label layer (src/annotate) draws them and merges them with whatever the open tool already shows.
+   * Refer to geometry by id looked up from the project (by name or relationship), never by fixed coordinates.
+   */
+  labels?: (c: Ctx) => StepLabel[];
+  /** Bring everything `labels` names into the part of the view the card does not cover. The learner can still move the camera. */
+  frame?: 'overhead' | 'keep';
   /** Small built-in diagram to show on the card. */
   figure?: 'miter' | 'bevel' | 'mouse' | 'entry';
   /** Called once when the step is first reached (remember ids and so on). */

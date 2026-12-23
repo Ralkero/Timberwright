@@ -1,4 +1,5 @@
 /** Small shared helpers for writing lessons: targets, predicates over real state, and demonstration actions. */
+import type { StepLabel } from '../../annotate/types';
 import { worldAabb } from '../../core/geometry/bounds';
 import { keyPoints, resolveRef } from '../../core/geometry/reference';
 import { evaluate, kernelReady } from '../../core/geometry/solid';
@@ -95,6 +96,10 @@ export function turnCamera(c: Ctx, deg: number, lift = 0) {
   c.vp.moveCamera([s.target[0] + o[0] * ca - o[1] * sa, s.target[1] + o[0] * sa + o[1] * ca, s.target[2] + o[2] + lift], s.target, reducedMotion());
 }
 export const lookAt = (names: string[], dir?: Vec3) => (c: Ctx): CameraPose | null => c.vp?.framingFor(names.map((n) => c.named(n)?.id).filter((x): x is string => !!x), dir) ?? null;
+
+/** Label points the learner is asked to click, in order. Clicking a label picks its point through the ordinary snapping. */
+export const pickLabels = (pts: (c: Ctx) => Vec3[], names: [string, string?][]) => (c: Ctx): StepLabel[] =>
+  pts(c).flatMap((p, i) => (names[i] ? [{ geo: { point: p }, label: names[i]![0], ...(names[i]![1] ? { note: names[i]![1]! } : {}), role: 'requested' as const, pick: true, n: i + 1, priority: 10 }] : []));
 
 /** An informational step. */
 export const info = (id: string, title: string, body: string, target?: Step['target'], extra: Partial<Step> = {}): Step => ({ id, kind: 'info', title, body, ...(target ? { target } : {}), ...extra });

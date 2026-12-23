@@ -10,6 +10,10 @@ import type { Vec3 } from '../core/math';
 import { viewportRef } from '../render/viewport';
 import { useApp, type AppState } from '../state/store';
 import { enterPractice, isPracticing, leavePractice } from './sandbox';
+import { registry } from '../annotate/store';
+import { labelLayerRef } from '../annotate/layer';
+import { shapeOf } from '../annotate/geometry';
+import type { StepLabel } from '../annotate/types';
 import type { Ctx, Lesson, LessonProgress, Step, StepResult, Target } from './types';
 
 export type Screen = 'none' | 'welcome' | 'browser' | 'lesson' | 'complete';
@@ -66,7 +70,7 @@ const rt = {
   typed: new Map<string, string>(),
   memo: {} as Record<string, unknown>,
   unsub: [] as (() => void)[],
-  raf: 0, advance: 0, settle: 0,
+  raf: 0, advance: 0, settle: 0, labelSig: '', reframe: 0,
   token: 0,
 };
 const norm = (a: Vec3): Vec3 => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
@@ -118,6 +122,49 @@ function guideIds(step: Step | null, c: Ctx): string[] {
   return ids;
 }
 
+/** Hand the step's labels to the label layer (only when they have changed). */
+function stepLabels(step: Step, c: Ctx): StepLabel[] { try { return step.labels?.(c) ?? []; } catch { return []; } }
+function publishLabels(step: Step | null, c: Ctx) {
+  const list = step ? stepLabels(step, c) : [];
+  const sig = list.length ? JSON.stringify(list) : '';
+  if (sig === rt.labelSig) return;
+  const later = rt.labelSig !== '' || !!rt.base;
+  rt.labelSig = sig;
+  registry.setTutorial(list.length ? { labels: list, dimOthers: true } : null);
+  // something new was labelled part-way through the step (a circle just added): make sure it can be seen
+  if (later && step?.frame && list.length) reframeSoon(step);
+}
+function reframeSoon(step: Step) {
+  const token = rt.token;
+  clearTimeout(rt.reframe);
+  rt.reframe = window.setTimeout(() => { if (token === rt.token && !useTutor.getState().busy && !useApp.getState().pick) frameLabels(step, reducedMotion(), true); }, 140);
+}
+/** Move the camera so everything the step labels sits in the part of the view the card leaves free. */
+function frameLabels(step: Step, instant: boolean, onlyIfHidden = false): boolean {
+  const vp = viewportRef.current; if (!vp || !step.frame) return false;
+  const c = makeCtx();
+  // everything named in the drawing right now: the step's own labels and whatever the open tool is showing
+  const pts: Vec3[] = labelLayerRef.current?.points() ?? [];
+  for (const l of stepLabels(step, c)) { let sh = null; try { sh = shapeOf(c.project, l.geo); } catch { sh = null; } if (!sh) continue; for (const p of sh.paths) pts.push(...p.pts); if (sh.dot) pts.push(sh.dot); }
+  if (!pts.length) return false;
+  const host = vp.host.getBoundingClientRect();
+  const W = host.width, H = host.height;
+  let free = { left: 0, top: 0, right: W, bottom: H };
+  const card = document.querySelector('.tut-card')?.getBoundingClientRect();
+  if (card) {
+    const k = { left: card.left - host.left, top: card.top - host.top, right: card.right - host.left, bottom: card.bottom - host.top };
+    if (k.right > 0 && k.left < W && k.bottom > 0 && k.top < H) {
+      const opts = [{ left: 0, top: 0, right: Math.max(0, k.left), bottom: H }, { left: Math.min(W, k.right), top: 0, right: W, bottom: H }, { left: 0, top: 0, right: W, bottom: Math.max(0, k.top) }, { left: 0, top: Math.min(H, k.bottom), right: W, bottom: H }];
+      free = opts.sort((a, b) => Math.min(b.right - b.left, (b.bottom - b.top) * 1.3) - Math.min(a.right - a.left, (a.bottom - a.top) * 1.3))[0]!;
+    }
+  }
+  if (onlyIfHidden && pts.every((p) => { const q = vp.projectPoint(p); return !q.behind && q.x >= free.left + 8 && q.x <= free.right - 8 && q.y >= free.top + 8 && q.y <= free.bottom - 8; })) return false;
+  // leave room round the geometry for the labels themselves
+  const padX = Math.min(64, (free.right - free.left) * 0.11), padY = Math.min(50, (free.bottom - free.top) * 0.1);
+  vp.frameInto(pts, { left: free.left + padX, top: free.top + padY + 30, right: free.right - padX, bottom: free.bottom - padY }, step.frame === 'overhead' ? [0, -0.0001, 1] : undefined, instant);
+  return true;
+}
+
 /** Look at the application and decide whether the current step is finished. Cheap; called only after real events. */
 function evaluate() {
   const t = useTutor.getState();
@@ -126,6 +173,7 @@ function evaluate() {
   if (!step) return;
   const c = makeCtx();
   viewportRef.current?.setGuide(guideIds(step, c));
+  publishLabels(step, c);
   if (t.status !== 'active' || !step.done || !rt.base || t.busy) return;
   let ok = false;
   try { ok = step.done(c); } catch { ok = false; }
@@ -179,6 +227,8 @@ function attach() {
   rt.unsub.push(useApp.subscribe(schedule));
   const vp = viewportRef.current;
   if (vp) rt.unsub.push(vp.onFrame(schedule));
+  // a tool that starts showing something new (a preview of the circle being typed in) must not be left off-screen
+  rt.unsub.push(registry.subscribe(() => { const st = currentStep(); if (st?.frame && rt.base) reframeSoon(st); }));
 }
 function detach() {
   for (const u of rt.unsub) u();
@@ -187,6 +237,7 @@ function detach() {
   clearTimeout(rt.advance); clearTimeout(rt.settle);
   rt.base = null; rt.entry = null; rt.clicked.clear(); rt.typed.clear();
   viewportRef.current?.setGuide([]);
+  rt.labelSig = ''; registry.setTutorial(null);
 }
 
 function pieceTargetsVisible(step: Step, c: Ctx): boolean {
@@ -238,6 +289,17 @@ function enterStep(index: number, opts: { fresh?: boolean } = {}) {
     schedule();
   };
   // while the camera glides to the target the step is not yet live (its buttons wait)
+  if (step.frame && step.labels) {
+    // the card has to be on screen before the free part of the view is known
+    publishLabels(step, makeCtx());
+    useTutor.setState({ busy: true });
+    rt.settle = window.setTimeout(() => {
+      if (token !== rt.token) return;
+      const glide = frameLabels(step, reducedMotion()) && !reducedMotion();
+      rt.settle = window.setTimeout(() => { if (token === rt.token) useTutor.setState({ busy: false }); settle(); }, glide ? 480 : 0);
+    }, moved ? 520 : 120);
+    return;
+  }
   if (moved) { useTutor.setState({ busy: true }); rt.settle = window.setTimeout(() => { if (token === rt.token) useTutor.setState({ busy: false }); settle(); }, 480); } else settle();
 }
 
