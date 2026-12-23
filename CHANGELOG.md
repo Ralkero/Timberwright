@@ -11,6 +11,26 @@ Adds the tutorial, the labels in the drawing (both described below) and an updat
 - The version number now comes from package.json alone.
 - Workflow that attaches the portable file to a published release (written, not yet run). See docs/RELEASING.md.
 
+## Help while you work (2026-12-23, unreleased)
+
+- Fixed: in Lesson 8, step 14 (A row of boards), deselecting the board left the row-pattern controls dead with no
+  explanation. The card now says what is missing and offers Highlight Board, Select Board and Show Me. The same
+  applies to every exercise that relies on a piece, a tool, a panel or an earlier step.
+- Every grey button and box says why, on pointing, on keyboard focus and when pressed, and offers a way on.
+- Tool forms stay open, with what was typed, while nothing is selected.
+- Notes for locked, hidden and off-screen pieces and for pattern copies; warnings before a cut takes a pattern apart
+  or passes over locked boards.
+- A tool that needs a circle or line offers to draw one, then leads back.
+- Messages about sizes name the problem and an entry that works; an unusable entry can no longer be passed over by
+  pressing the button.
+- Settings → Guide → Help: Guided, Standard, Minimal. The label setting has moved beside it.
+- Fixed: the text of a cut problem in Details read "[object Object]".
+- Fixed: Ungroup looked only at the first selected piece.
+- Fixed: the Offset tool offered lines and arcs, which cannot be offset.
+- Fixed: a name label lying over a board kept the board from being clicked.
+- Fixed: M, R and T did nothing visible while Details was closed.
+- docs/USABILITY_AUDIT.md, docs/CONTEXTUAL_ASSISTANCE.md.
+
 ## Tutorial step fixes (2026-12-23, part of 0.2.0)
 
 - Fixed: in Lesson 8, step 6 (Section lines), a correct set of radial lines was refused when an earlier, wrong set

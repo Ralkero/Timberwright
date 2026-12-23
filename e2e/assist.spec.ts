@@ -203,7 +203,7 @@ test.describe('ordinary work', () => {
     await expect(T(page, 'act-delete')).toBeDisabled();
     await T(page, 'act-delete').hover({ force: true });
     await expect(T(page, 'why-tip')).toBeVisible(); // a reason on pointing…
-    await T(page, 'act-group').focus(); await expect(T(page, 'why-tip')).toContainText('Select the pieces to group.'); // …and on reaching it with Tab
+    await T(page, 'tool-radial-array').focus(); await page.keyboard.press('Tab'); await expect(T(page, 'act-group')).toBeFocused(); await expect(T(page, 'why-tip')).toContainText('Select the pieces to group.'); // …and on reaching it with Tab
     await page.keyboard.press('Enter');
     await expect(T(page, 'assist')).toContainText('Select the pieces to group.');
     await page.keyboard.press('Delete');

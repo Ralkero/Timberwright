@@ -72,6 +72,20 @@ structure is sound or legal.
 - Progress is kept in the browser's storage for the address the program was opened from; the portable file and
   the installed program keep separate progress. If storage is blocked, progress lasts for the session only.
 
+## Help while you work
+
+- Closing a tool forgets what was typed in it. Deselecting, or picking another piece, does not.
+- A piece hidden **behind** another piece is not detected; only hidden, isolated, on a hidden layer, left out by the
+  Framing view, or outside the view.
+- When the *Layout lines* layer is hidden, a form that needs a line offers it in its list but does not say that the
+  drawing is not showing it.
+- Sizes are checked one box at a time and against the board for crosscut, rip and split. Two boxes that only
+  disagree with each other (a notch wider than the board from its offset) are still refused when the button is pressed.
+- The boxes for naming a view or a layer, and for discarding changes, are the browser's own and carry no guidance.
+- "Need a hand?" counts only blocked buttons pressed again. Someone who is stuck without pressing anything gets the
+  ordinary notes, not an offer.
+- Written for screen readers (reasons are attached to the controls) but not tried with one, nor on a real touchpad.
+
 ## Labels in the drawing
 
 - A native drop-down list cannot tell the application which option the pointer is over, so options are not

@@ -106,12 +106,39 @@ in a form means.
 - In a lesson, the one thing to choose is amber and says **Choose as …**; anything else on screen says what it is
   and that it is not the one.
 
-**Turning them down or off.** *Settings → Labels in the drawing*: **Automatic** (the default), **Tutorial only**,
+**Turning them down or off.** *Settings → Guide → Labels*: **Automatic** (the default), **Tutorial only**,
 **Selected objects**, **Off**. The **Labels** button at the top left of the drawing, or the **L** key, hides them
 for the moment and brings them back. The choice is remembered on this computer. With labels off every form still
 works from its lists.
 
 If there is no room for a label without covering another, the less important one is left out.
+
+## 2b. When something will not work
+
+If a button is grey, it will tell you why. **Point at it, or press it.** A note says what is missing and, where it can,
+offers a button that puts it right.
+
+| You see | What to do |
+| --- | --- |
+| *Select a board to repeat.* | Click the board, or press **Select “…” again** to get back the one you had. What you typed in the form is still there. |
+| *“…” is locked.* | **Unlock it**, or **Leave it out** if you had several selected. |
+| *“…” is on the hidden Decking layer.* | **Show the Decking layer**. The piece was never gone. |
+| *This piece is outside the current view.* | **Zoom to it**. |
+| *Create a circle first.* | **Create a circle**, then **Go back to the other tool** to return to the tool you were using. |
+| *The Details panel is closed.* | **Open Details**. |
+| A red box with a message | The size could not be used. The message shows one that can. What you typed stays until you change it. |
+| A small ↵ in a box | Typed but not entered yet. Press **Enter** or click elsewhere. |
+
+A yellow note that begins "This will…" is a warning, not a refusal: for example, cutting a whole pattern where it lies
+turns the copies into separate boards.
+
+Nothing is unlocked, moved or deleted unless you press the button for it, and **Undo** takes it back.
+
+In a lesson the card does the same. If the board it needs is no longer selected — or was deleted, hidden, or undone —
+it says so and offers **Highlight Board**, **Select Board**, **Show Me** or **Reset Step**.
+
+**Less help.** *Settings → Guide → Help*: **Guided** (the default) explains and offers buttons; **Standard** leaves out
+the "good to know" notes; **Minimal** gives a short reason only.
 
 ## 3. Looking around
 

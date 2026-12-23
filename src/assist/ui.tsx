@@ -110,7 +110,7 @@ export function WhyTip() {
     const hide = () => { clearTimeout(timer); cur = null; setTip(null); };
     const show = (e: Event) => {
       const el = (e.target as Element | null)?.closest?.('[data-why]') ?? null;
-      if (el === cur) return;
+      if (el === cur || (e.type === 'focusin' && el?.tagName === 'BUTTON' && !el.matches(':focus-visible'))) return;
       hide(); if (!el) return; cur = el;
       timer = window.setTimeout(() => {
         const r = el.getBoundingClientRect(), text = el.getAttribute('data-why'); if (!text || !r.width) return;
@@ -118,10 +118,12 @@ export function WhyTip() {
         setTip({ text, x: Math.max(8, Math.min(window.innerWidth - 288, r.left)), y: up ? r.top - 6 : r.bottom + 6, up });
       }, e.type === 'focusin' ? 60 : 320);
     };
+    // a pressed button gives its reason in a note of its own: do not say it twice
+    const down = (e: Event) => { hide(); const b = (e.target as Element | null)?.closest?.('button[data-why]'); if (b) cur = b; };
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') hide(); };
     document.addEventListener('pointerover', show); document.addEventListener('focusin', show); document.addEventListener('focusout', hide);
-    document.addEventListener('pointerdown', hide, true); document.addEventListener('scroll', hide, true); document.addEventListener('keydown', key, true);
-    return () => { hide(); document.removeEventListener('pointerover', show); document.removeEventListener('focusin', show); document.removeEventListener('focusout', hide); document.removeEventListener('pointerdown', hide, true); document.removeEventListener('scroll', hide, true); document.removeEventListener('keydown', key, true); };
+    document.addEventListener('pointerdown', down, true); document.addEventListener('scroll', hide, true); document.addEventListener('keydown', key, true);
+    return () => { hide(); document.removeEventListener('pointerover', show); document.removeEventListener('focusin', show); document.removeEventListener('focusout', hide); document.removeEventListener('pointerdown', down, true); document.removeEventListener('scroll', hide, true); document.removeEventListener('keydown', key, true); };
   }, []);
   return tip ? <div className="why-tip" role="tooltip" data-testid="why-tip" style={{ left: tip.x, top: tip.y, transform: tip.up ? 'translateY(-100%)' : undefined }}>{tip.text}</div> : null;
 }

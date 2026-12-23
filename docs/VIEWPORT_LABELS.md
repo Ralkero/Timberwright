@@ -88,7 +88,7 @@ Only what the open tool needs is labelled. No tool gained a measuring ability it
 
 ## Visibility
 
-**Settings → Labels in the drawing**:
+**Settings → Guide → Labels**:
 
 - **Automatic** (default) — labels for the open tool, form or lesson, and for a selected layout line.
 - **Tutorial only** — the same, but only while a lesson is open.

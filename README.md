@@ -79,6 +79,7 @@ bar. **Help → What's this?** explains any button you click.
 | [Testing](docs/TESTING.md) | what the tests cover and the latest results |
 | [Architecture](docs/ARCHITECTURE.md) · [Geometry engine](docs/GEOMETRY_ENGINE.md) · [Measurement system](docs/MEASUREMENT_SYSTEM.md) · [Project format](docs/PROJECT_FORMAT.md) | how it is built |
 | [Development](docs/DEVELOPMENT.md) · [Roadmap](docs/ROADMAP.md) · [Changelog](CHANGELOG.md) | working on it |
+| [Contextual assistance](docs/CONTEXTUAL_ASSISTANCE.md) · [Usability audit](docs/USABILITY_AUDIT.md) | how the application explains what is missing, and what the audit found |
 | [Tutorials](docs/TUTORIALS.md) | the built-in lessons: how they work and how to add one |
 
 ## Privacy

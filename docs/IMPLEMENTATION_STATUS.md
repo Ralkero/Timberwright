@@ -140,3 +140,17 @@ Everything was verified in a Linux container with software rendering. Nothing wa
 | Modes: Automatic, Tutorial only, Selected objects, Off; Labels button and L key; remembered | Done |
 | Works offline in release/Timberwright.html | Done, tested from file:// with the network blocked |
 | Touch input, screen readers | Not tested |
+
+## Help while you work (added 2026-12-23, unreleased)
+
+| Item | Status |
+|---|---|
+| One table of what each operation needs, checked against the real commands | Done |
+| Reasons on every blocked ribbon button, tool button and Details box; mouse, keyboard and press | Done |
+| Locked, hidden, isolated, off-screen, pattern-copy notes with a way on | Done |
+| Missing layout line: offers to draw one and returns to the tool | Done |
+| Specific messages for sizes; typed text kept; not-yet-entered mark | Done |
+| Lessons watch what each exercise relies on | Done, all ten lessons |
+| Guided / Standard / Minimal | Done |
+| Piece obscured by another piece | Not detected |
+| Try-out by the intended user on the intended laptop | Not done |

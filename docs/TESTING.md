@@ -5,7 +5,7 @@ rendering). Nothing has been run on Windows.
 
 ## Unit tests — `npm test`
 
-7 files, **157 tests, all passing**.
+8 files, **198 tests, all passing**.
 
 | File | Covers |
 | --- | --- |
@@ -13,11 +13,12 @@ rendering). Nothing has been run on Windows.
 | `tests/geometry.test.ts` | volumes and extents after crosscut / miter / bevel / compound / rip / notch / hole against hand-computed values; long/short point; cut-to-line and circle trims; invalid and no-effect cuts; split identity; solid cache |
 | `tests/parametric.test.ts` | linear and radial patterns, place-between, reference-following cuts, measurement bindings, locked and hand-edited pieces (conflict, approval, cancel), cycle detection, undo/redo, file round-trip, damaged files, version handling |
 | `tests/tutorial.test.ts` | lesson data (ten lessons, unique ids, text short enough for a card, every exercise has a demonstration, stated limits present), practice projects rebuild from commands, done / shown / skipped summary, help registry, card placement at three window sizes |
+| `tests/assist.test.ts` | every operation's stated requirements against the real command (allowed ⇔ it works; locked ⇔ refused); wording for nothing / too few / too many selected; hidden, isolated, layer; patterns; missing layout lines; cut positions; levels; repeated tries are bounded |
 | `tests/samples.test.ts` | each example rebuilt from its command script; deck invariants (full 360° walkway, three levels, pool left of house, no excluded features, every provisional value flagged, guard recorded as unresolved); register bindings do not move anything on first use |
 
 ## Browser tests — `npm run test:e2e`
 
-Playwright, 1366×768, real clicks and typing against the production build. **54 tests, all passing** (14 application, 19 tutorial, 16 viewport labels, 5 update notice). About 9 minutes.
+Playwright, 1366×768, real clicks and typing against the production build. **85 tests, all passing** (36 application, portable file, labels and update notice; 28 tutorial; 2 every-lesson sweeps; 19 assistance). About 17 minutes one after another; about 5 with the suites split into five parallel parts.
 
 | Demonstration | Test |
 | --- | --- |
@@ -67,6 +68,15 @@ they read progress only to assert on it.
 
 Lessons 5, 7 and 10 are covered by the every-lesson sweep (their checks pass on the results of the real controls
 operated by Show Me) but have no test that performs them by hand.
+
+### Assistance — `e2e/assist.spec.ts`
+
+| Requirement | Test |
+| --- | --- |
+| The reported case: deselect → explained; form still open and values kept; wrong piece named; two pieces explained and not overruled; Select Board; nine boards by hand; the lesson moves on by its own check | Lesson 8, step 14 |
+| Hidden layer, deleted, undone past the start, ribbon tab, locked, Details closed | recovery in any lesson |
+| Correct work is never interrupted, in all ten lessons | nothing is said while… (×3) |
+| Missing, too few, too many; grey buttons by mouse and keyboard; shortcuts; repeated tries; locked; hidden layer; off screen; closed panel; bad sizes; missing layout line and return; Undo / Redo; three levels remembered; clean-up; nothing runs at rest | ordinary work |
 
 ### Labels in the drawing — `e2e/labels.spec.ts`
 

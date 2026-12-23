@@ -88,3 +88,22 @@ Taken at 1366×768 in software-rendered Chromium.
 | After: the corrected lines are accepted; the left-over attempt is mentioned | [3](step-fix-3-accepted-with-leftover.png) |
 | After: Show Me waits with Try It Myself / Replay Demonstration / Continue to Next Step | [4](step-fix-4-after-show-me.png) |
 | After: repeating an earlier exercise asks first | [5](step-fix-5-repeat-asks-first.png) |
+
+## Help while you work
+
+Taken at 1366×768 in software-rendered Chromium; four of them also at 1920×1080 in [assist-after/1920](assist-after/1920).
+
+| What | Before | After |
+| --- | --- | --- |
+| Lesson 8, step 14, board deselected | [before](assist-before/01-step14-deselected.png) | [after](assist-after/01-step14-deselected.png) |
+| The row-pattern form with nothing selected | [before](assist-before/02-step14-row-form-open.png) | [after](assist-after/02-step14-row-form-open.png) |
+| Highlight Board | — | [after](assist-after/03-step14-highlight-board.png) |
+| The wrong piece selected | [before](assist-before/04-step14-wrong-piece.png) | [after](assist-after/04-step14-wrong-piece.png) |
+| Put right with Select Board | [before](assist-before/05-step14-recovered.png) | [after](assist-after/05-step14-recovered.png) |
+| No lesson: a tool with nothing selected | [before](assist-before/06-missing-selection.png) | [after](assist-after/06-missing-selection.png) |
+| A grey button pressed | [before](assist-before/07-disabled-control.png) | [after](assist-after/07-disabled-control.png) |
+| A locked piece | [before](assist-before/08-locked-piece.png) | [after](assist-after/08-locked-piece.png) |
+| A piece on a hidden layer | [before](assist-before/09-hidden-layer.png) | [after](assist-after/09-hidden-layer.png) |
+| Sizes that cannot be used | [before](assist-before/10-invalid-measurement.png) | [after](assist-after/10-invalid-measurement.png) |
+| No circle to offset from | [before](assist-before/11-missing-reference.png) | [after](assist-after/11-missing-reference.png) |
+| Settings → Guide → Help | — | [after](assist-after/12-assistance-setting.png) |

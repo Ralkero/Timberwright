@@ -331,7 +331,7 @@ function MoveForm() {
   useEffect(() => { if (!picking) setFrom(null); }, [picking]);
   useAnnots(() => {
     if (!sel.length) return [];
-    const out = subject(sel, 'Moving');
+    const out = subject(sel, sel.some((c) => c.locked) ? 'Locked' : 'Moving');
     const c0 = centreOf(sel);
     let d: Vec3 | null = null;
     if (mode === 'world') d = delta;

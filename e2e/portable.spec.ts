@@ -28,4 +28,21 @@ test.describe('Portable single-file copy (opened straight from disk, no server, 
     expect(requests, 'the portable copy must not ask the network for anything').toEqual([]);
     expect(errors).toEqual([]);
   });
+
+  test('explains itself offline: a tool with nothing selected, and the lessons', async ({ page, context }) => {
+    const requests: string[] = [];
+    await context.route('**/*', (route) => { const u = route.request().url(); if (u.startsWith('http')) { requests.push(u); return route.abort(); } return route.continue(); });
+    await page.goto(pathToFileURL(file).href + '?fresh');
+    await page.waitForFunction(() => (window as any).__timberwright?.useApp.getState().kernelReady, null, { timeout: 30_000 });
+    const T = (id: string) => page.getByTestId(id);
+    await T('tab-build').click(); await T('tool-add-lumber').click(); await T('add-place').click(); await T('tool-done').click();
+    await page.evaluate(() => (window as any).__timberwright.useApp.getState().select([]));
+    await T('tab-modify').click(); await T('tool-linear-array').click();
+    await expect(T('assist')).toContainText('Select a board to repeat.');
+    await T('assist-select').click(); await T('array-apply').click();
+    expect(await page.evaluate(() => Object.keys((window as any).__timberwright.useApp.getState().project.components).length)).toBe(4);
+    await page.evaluate(() => (window as any).__timberwright.useTutor.setState({ screen: 'browser' }));
+    await T('lesson-first-assembly-start').click(); await expect(T('tut-card')).toBeVisible({ timeout: 30_000 });
+    expect(requests).toEqual([]);
+  });
 });

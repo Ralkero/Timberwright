@@ -142,6 +142,7 @@ While practising:
 | `target` | What to outline: `U('testid')` a real control, `P('Piece name')` pieces in the 3D view, `PM('memoKey')` pieces remembered earlier in the lesson, `PTS(fn)` numbered points in the 3D view, `VIEW` the whole drawing. A list outlines several; the first that is on screen positions the card. |
 | `place` | Preferred side for the card. It moves if there is no room; it never covers a target. |
 | `require` | Puts the application in the state the step needs (open a tab or panel). Must be safe to run twice. |
+| `needs` | What must **stay** true while the step is open, in the lesson's own words. Usually not needed: see CONTEXTUAL_ASSISTANCE.md, "A lesson step". |
 | `done` | True when the exercise has been carried out. Omit for a read-and-continue step. |
 | `wrong` | A short correction for a specific mistake, or `null`. Only consulted after the learner has acted. |
 | `hint` | Extra help shown alongside a correction, or after two unsuccessful tries. |
@@ -190,6 +191,7 @@ Full description: [VIEWPORT_LABELS.md](VIEWPORT_LABELS.md).
 | `src/render/viewport.ts` | Read-only helpers: an outline for highlighted pieces (its own line object — no material or visibility on any piece is changed), screen position of a piece or point, a frame callback, smooth camera move. |
 | Panels and tool forms | `data-testid` names added where a lesson needed to point at something that had none. |
 | `src/styles.css` | The `.tut-*` block. |
+| `src/assist/` | The notes, buttons and rules the card's recovery help is made of (`src/tutorial/needs.ts` decides what to say). |
 
 ## Progress storage
 
