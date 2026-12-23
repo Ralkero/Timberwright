@@ -63,6 +63,8 @@ export function recovery(step: Step, c: Ctx, entry: Entry): Guidance | null {
     return { id: 'tut:undone', severity: 'block', title: 'Undo went back past the start of this step.', text: `${gone.length === 1 ? `${q(gone[0]!.name)} from an earlier step is gone, and this one builds on it.` : gone.length ? `${gone.length} things from earlier steps are gone, and this one builds on them.` : 'Something done in an earlier step was taken back.'} Redo puts it back; Reset Step returns everything to how this step began.`, fixes: [{ do: 'redo', label: 'Redo' }, reset] };
   }
 
+  const spoilt = step.relies?.(c); if (spoilt) return spoilt;
+
   const sel = selectionNeed(step, c, entry);
   if (sel) {
     const { need } = sel, missing = sel.ids.filter((id) => !p.components[id]), ids = sel.ids.filter((id) => p.components[id]);

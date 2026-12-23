@@ -78,7 +78,7 @@ needs: {
 
 `when: (c) => boolean` holds it back until a certain point; `needs: null` turns the automatic one off.
 
-`recovery()` returns the **first** thing that applies: undone too far → deleted → out of sight → not / wrongly selected
+`recovery()` returns the **first** thing that applies: undone too far → earlier work spoilt (`relies`) → deleted → out of sight → not / wrongly selected
 → locked → panel, tool or tab closed. It never affects `done`, and putting something right completes nothing.
 
 Doing an exercise correctly must never raise a note. `e2e/assist.spec.ts` ("nothing is said while …") goes through every
@@ -88,7 +88,7 @@ demonstration with the check running.
 
 | Changes only what is on screen | Changes the project (always a deliberate click, never the emphasised button, and undoable) |
 | --- | --- |
-| select, clear, highlight, open Details / project panel / ribbon tab / tool, focus, fit, show all (isolation), shaded view, go to a box, stop picking | unlock, undo, redo, Reset Step |
+| select, clear, highlight, open Details / project panel / ribbon tab / tool, focus, fit, show all (isolation), shaded view, go to a box, stop picking | unlock, undo, redo, Reset Step, an ordinary command named on the button (`{ do: 'command', cmd }`, e.g. Fit It Again) |
 
 Showing a hidden layer or piece goes through the ordinary command, so it is in the Undo list too.
 Nothing is unlocked, moved, deleted or taken out of a pattern by itself.

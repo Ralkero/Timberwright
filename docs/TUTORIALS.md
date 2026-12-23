@@ -142,6 +142,7 @@ While practising:
 | `target` | What to outline: `U('testid')` a real control, `P('Piece name')` pieces in the 3D view, `PM('memoKey')` pieces remembered earlier in the lesson, `PTS(fn)` numbered points in the 3D view, `VIEW` the whole drawing. A list outlines several; the first that is on screen positions the card. |
 | `place` | Preferred side for the card. It moves if there is no room; it never covers a target. |
 | `require` | Puts the application in the state the step needs (open a tab or panel). Must be safe to run twice. |
+| `relies` | Something an **earlier** step made that this one builds on and that may have been changed by hand since: returns what is wrong and how to put it right, or `null`. Lesson 8 uses it for the fitted rim. |
 | `needs` | What must **stay** true while the step is open, in the lesson's own words. Usually not needed: see CONTEXTUAL_ASSISTANCE.md, "A lesson step". |
 | `done` | True when the exercise has been carried out. Omit for a read-and-continue step. |
 | `wrong` | A short correction for a specific mistake, or `null`. Only consulted after the learner has acted. |
@@ -150,6 +151,13 @@ While practising:
 | `camera` | A viewpoint from which the target can be seen. Only used when the target is not already in view. |
 | `enter` | Runs once on arrival — remember ids in `c.memo`. |
 | `figure` | A small built-in diagram: `miter`, `bevel`, `mouse`, `entry`. |
+
+### Resume and Skip
+
+Both carry exercises out with `showMe` and then require `done` to pass, with one more try from the step's checkpoint.
+If it still fails, Resume opens the lesson at that step and Skip says that it could not be set up. Exercises that only
+change the view, a tab or the selection are not waited for. The `kit.ts` helpers wait briefly for a control that has not
+been drawn yet; read live state with `useApp.getState()` after an `await`, because `c.app` is a snapshot.
 
 ### Rules for lesson content
 

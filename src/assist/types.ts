@@ -3,6 +3,7 @@
  * Guidance is plain data. It is worked out from application state by the pure rules in `rules.ts`, shown by the
  * components in `ui.tsx`, and acted on by `actions.ts`. See docs/CONTEXTUAL_ASSISTANCE.md.
  */
+import type { Command } from '../core/commands/commands';
 import type { AppState, ToolId } from '../state/store';
 
 /** Exactly the state a rule may look at. Nothing here changes while the camera moves or the pointer hovers. */
@@ -29,6 +30,7 @@ export type Fix = { label: string } & (
   | { do: 'focus'; ids: string[] }
   | { do: 'fitAll' }
   | { do: 'unlock'; ids: string[] }
+  | { do: 'command'; cmd: Command }
   | { do: 'undo' }
   | { do: 'redo' }
   | { do: 'field'; id: string }
@@ -64,4 +66,4 @@ export type AssistLevel = 'guided' | 'standard' | 'minimal';
 export const ASSIST_LEVELS: readonly (readonly [AssistLevel, string])[] = [['guided', 'Guided'], ['standard', 'Standard'], ['minimal', 'Minimal']];
 
 /** Fixes that change the drawing itself (not just how it is looked at). They are only ever run by a deliberate click. */
-export const changesProject = (f: Fix) => f.do === 'unlock' || f.do === 'undo' || f.do === 'redo' || f.do === 'resetStep';
+export const changesProject = (f: Fix) => f.do === 'unlock' || f.do === 'command' || f.do === 'undo' || f.do === 'redo' || f.do === 'resetStep';

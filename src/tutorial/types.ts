@@ -7,6 +7,7 @@ import type { Component, Project } from '../core/model/types';
 import type { AppState } from '../state/store';
 import type { Viewport } from '../render/viewport';
 import type { StepLabel } from '../annotate/types';
+import type { Guidance } from '../assist/types';
 
 /** What kind of thing a step asks for. Used for reporting and tests; validation is always the `done` predicate. */
 export type StepKind =
@@ -100,6 +101,11 @@ export interface Step {
    * if the selection is meant to change.
    */
   needs?: Need | null;
+  /**
+   * Something made in an earlier step that this exercise builds on and that may have been changed by hand since: what is
+   * wrong with it, or `null`. Unlike `needs` it is not about the selection.
+   */
+  relies?: (c: Ctx) => Guidance | null;
   /** True once the learner has done it. Absent = informational (Next button). */
   done?: (c: Ctx) => boolean;
   /** A short correction when the learner has done something else, or null. Say WHICH requirement failed. */

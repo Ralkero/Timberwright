@@ -90,10 +90,18 @@ export const selectTool = (c: Ctx) => { if (c.app.tool !== 'select' || c.app.pic
 
 // ── demonstrations: operate the real controls ──
 export const tick = () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
-export async function press(id: string): Promise<boolean> { const e = el(id); if (!e || (e as HTMLButtonElement).disabled || e.getAttribute('aria-disabled') === 'true') return false; e.click(); await tick(); return true; }
+const usable = (e: HTMLElement | null): e is HTMLElement => !!e && !(e as HTMLButtonElement).disabled && e.getAttribute('aria-disabled') !== 'true' && !(e instanceof HTMLInputElement && e.readOnly);
+/** A control that can be used. One that is about to appear (its ribbon tab or form has only just been opened) is given a moment. */
+async function ready(id: string): Promise<HTMLElement | null> {
+  for (let n = 0; n < 30; n++) { const e = el(id); if (usable(e)) return e; await new Promise<void>((r) => requestAnimationFrame(() => r())); }
+  return null;
+}
+export async function press(id: string): Promise<boolean> { const e = await ready(id); if (!e) return false; e.click(); await tick(); return true; }
+/** Agree to a change that Timberwright has put up for review (pieces changed by hand would be left as they are). */
+export async function acceptReview() { await tick(); if (useApp.getState().pending) await press('pending-apply'); }
 /** Type into a real box and press Enter, as a person would. */
 export async function typeIn(id: string, text: string): Promise<boolean> {
-  const i = el(id) as HTMLInputElement | null; if (!i || i.readOnly) return false;
+  const i = (await ready(id)) as HTMLInputElement | null; if (!i) return false;
   i.focus({ preventScroll: true });
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(i, text);
   i.dispatchEvent(new Event('input', { bubbles: true }));
@@ -103,15 +111,15 @@ export async function typeIn(id: string, text: string): Promise<boolean> {
   return true;
 }
 export async function choose(id: string, value: string): Promise<boolean> {
-  const s = el(id) as HTMLSelectElement | null; if (!s || s.getAttribute('aria-disabled') === 'true') return false;
+  const s = (await ready(id)) as HTMLSelectElement | null; if (!s) return false;
   Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(s, value);
   s.dispatchEvent(new Event('change', { bubbles: true }));
   await tick();
   return true;
 }
-export async function openTool(c: Ctx, ribbon: string, tool: string) {
-  if (c.app.ribbon !== ribbon) await press(`tab-${ribbon.toLowerCase()}`);
-  if (attr(`tool-${tool}`, 'aria-pressed') !== 'true') await press(`tool-${tool}`);
+export async function openTool(_c: Ctx, ribbon: string, tool: string) {
+  if (useApp.getState().ribbon !== ribbon) await press(`tab-${ribbon.toLowerCase()}`);
+  if (useApp.getState().tool !== tool) await press(`tool-${tool}`);
 }
 export const selectByName = (c: Ctx, ...names: string[]) => { c.app.select(names.map((n) => c.named(n)?.id).filter((x): x is string => !!x)); };
 /** Give the active "click a point" request a point, exactly as a click in the view would. */

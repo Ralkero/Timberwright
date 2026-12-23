@@ -11,6 +11,18 @@ Adds the tutorial, the labels in the drawing (both described below) and an updat
 - The version number now comes from package.json alone.
 - Workflow that attaches the portable file to a published release (written, not yet run). See docs/RELEASING.md.
 
+## Resuming lessons, and Lesson 8 step 19 (2026-12-23, unreleased)
+
+- Fixed: Lesson 8, step 19 (The pool is bigger than you thought) could be finished neither by hand nor with Show Me
+  after **resuming** the lesson. Resuming redoes the earlier exercises; it pressed "Fit between" before the button had
+  been drawn, missed it, and did not notice, so the rim joist was never fitted and could not follow the pool. The same
+  happened to the row pattern in Lesson 7 (step 8) and to step 17 of Inspecting.
+- Resume and Skip now check that each exercise they carry out really worked, try once more if not, and never build on
+  one that did not: Resume opens the lesson there, Skip says so.
+- In Lesson 8 a rim joist that no longer follows the layout (moved or changed by hand) or is locked is pointed out at
+  once, with Undo, Fit It Again or Unlock. Before, nothing was said and step 19 could not be finished.
+- Fixed: Show Me at step 19 stopped at the "Review before changing" question when a piece had been changed by hand.
+
 ## Help while you work (2026-12-23, unreleased)
 
 - Fixed: in Lesson 8, step 14 (A row of boards), deselecting the board left the row-pattern controls dead with no

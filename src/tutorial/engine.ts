@@ -412,15 +412,42 @@ export async function startLesson(id: string, fromStep = 0): Promise<void> {
   attach();
   // Resuming part-way: carry out the earlier steps' demonstrations so the practice project is in the right state.
   const start = Math.max(0, Math.min(lesson.steps.length - 1, fromStep));
-  for (let i = 0; i < start; i++) {
-    const st = lesson.steps[i]!;
-    useTutor.setState({ step: i });
+  let at = 0;
+  for (; at < start; at++) {
+    const st = lesson.steps[at]!;
+    useTutor.setState({ step: at });
     // each replayed step gets its checkpoint too, so it can be gone Back to and repeated like any other
-    try { st.require?.(makeCtx()); st.enter?.(makeCtx()); captureBase(); captureCheckpoint(i); rt.start = useApp.getState().project; await st.showMe?.(makeCtx()); await nextFrame(); st.done?.(makeCtx()); } catch { /* keep going */ }
+    try { st.require?.(makeCtx()); st.enter?.(makeCtx()); } catch { /* as in enterStep */ }
+    captureBase(); captureCheckpoint(at); rt.start = useApp.getState().project;
+    const ok = await carryOut(st, at);
+    if (useTutor.getState().lessonId !== id || useTutor.getState().screen !== 'lesson') return; // left while it was being prepared
+    // Never build the rest on something that is not there: open the lesson at the step that could not be redone.
+    if (!ok) break;
   }
   rt.base = null;
   useTutor.setState({ busy: false });
-  void enterStep(start);
+  void enterStep(at);
+}
+/** Exercises that only change how things are looked at: nothing later is built on them. */
+const PASSING = new Set<Step['kind']>(['info', 'camera', 'view', 'tab', 'panel', 'button', 'select']);
+/**
+ * Carry a step out through its demonstration without showing it (resuming, skipping) and make sure that it worked: the
+ * step's ordinary check has to pass. One more try from the step's own starting state if it did not.
+ */
+async function carryOut(step: Step, index: number): Promise<boolean> {
+  if (!step.showMe) return true;
+  const { lessonId } = useTutor.getState();
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (attempt) { restoreCheckpoint(index); await settleFrames(); }
+    try { await step.showMe(makeCtx()); } catch { /* the check below decides */ }
+    for (let n = 0; n < (PASSING.has(step.kind) ? 1 : 40); n++) {
+      await nextFrame();
+      if (useTutor.getState().lessonId !== lessonId) return false;
+      try { if (!step.done || step.done(makeCtx())) return true; } catch { /* not yet */ }
+    }
+    if (PASSING.has(step.kind)) return true;
+  }
+  return false;
 }
 export const resumeLesson = (id: string) => startLesson(id, useTutor.getState().progress[id]?.completed ? 0 : useTutor.getState().progress[id]?.step ?? 0);
 export const restartLesson = () => { const l = currentLesson(); if (l) void startLesson(l.id, 0); };
@@ -507,10 +534,11 @@ export async function skip() {
       if (useTutor.getState().step !== i) return;
       const token = rt.token;
       useTutor.setState({ busy: true });
-      try { await step.showMe(makeCtx()); await settleFrames(); step.done(makeCtx()); } catch { /* ignore */ }
+      const ok = await carryOut(step, i);
       if (token !== rt.token) return;
       useTutor.setState({ busy: false });
-      useApp.getState().toast('info', `“${step.title}” was skipped. It was set up for you so the next steps work.`);
+      if (ok) useApp.getState().toast('info', `“${step.title}” was skipped. It was set up for you so the next steps work.`);
+      else useApp.getState().toast('warn', `“${step.title}” was skipped, but it could not be set up for you. A later step that builds on it may not work; Back returns to it.`);
     }
     record('skipped');
   }

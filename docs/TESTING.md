@@ -18,7 +18,7 @@ rendering). Nothing has been run on Windows.
 
 ## Browser tests — `npm run test:e2e`
 
-Playwright, 1366×768, real clicks and typing against the production build. **85 tests, all passing** (36 application, portable file, labels and update notice; 28 tutorial; 2 every-lesson sweeps; 19 assistance). About 17 minutes one after another; about 5 with the suites split into five parallel parts.
+Playwright, 1366×768, real clicks and typing against the production build. **99 tests, all passing** (14 resuming and skipping; 36 application, portable file, labels and update notice; 28 tutorial; 2 every-lesson sweeps; 19 assistance). About 17 minutes one after another; about 5 with the suites split into parallel parts.
 
 | Demonstration | Test |
 | --- | --- |
@@ -77,6 +77,12 @@ operated by Show Me) but have no test that performs them by hand.
 | Hidden layer, deleted, undone past the start, ribbon tab, locked, Details closed | recovery in any lesson |
 | Correct work is never interrupted, in all ten lessons | nothing is said while… (×3) |
 | Missing, too few, too many; grey buttons by mouse and keyboard; shortcuts; repeated tries; locked; hidden layer; off screen; closed panel; bad sizes; missing layout line and return; Undo / Redo; three levels remembered; clean-up; nothing runs at rest | ordinary work |
+
+### Resuming, skipping, Lesson 8 step 19 — `e2e/resume.spec.ts`
+
+Resuming each of the ten lessons at its last step gives the same pieces, layout and patterns as working through it.
+Step 19 by hand and with Show Me after resuming, with a rim that came loose, a locked rim, and a hand-changed copy.
+Every exercise of Lesson 8 skipped, through to the end.
 
 ### Labels in the drawing — `e2e/labels.spec.ts`
 

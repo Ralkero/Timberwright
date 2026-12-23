@@ -50,6 +50,7 @@ export function runFix(f: Fix) {
     case 'focus': vp?.fit(f.ids); break;
     case 'fitAll': vp?.fit(); break;
     case 'unlock': s.dispatch({ type: 'setLocked', ids: f.ids, locked: false }, 'Unlock'); break;
+    case 'command': s.dispatch(f.cmd, f.label); break;
     case 'undo': s.undo(); break;
     case 'redo': s.redo(); break;
     case 'field': showControl(f.id); return;
