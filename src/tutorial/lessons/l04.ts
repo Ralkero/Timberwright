@@ -20,7 +20,7 @@ export const lesson4: Lesson = {
   id: 'measuring', number: 4, title: 'Measuring and typing sizes', minutes: '5–7 min',
   blurb: 'Use the tape between two points, read rise and angle, and type feet, inches and fractions.',
   setup: measurePractice,
-  limits: ['Timberwright works in feet, inches and fractions (or decimal inches). It does not take metric entry.', 'The tape measures between points you click. It does not add dimension lines to a printed drawing.'],
+  limits: ['This lesson covers feet, inches and fractions. Metric sizes also work if you type the unit — 305mm, 30.5cm or 2.5m — but a plain number is always inches, and there is no list of metric lumber sizes.', 'The tape measures between points you click. It does not add dimension lines to a printed drawing.'],
   steps: [
     info('intro', 'A tape that never sags', 'Three practice pieces: a board, a short post and a steel plate. First the tape, then typing sizes.', undefined, { place: 'center' }),
     { id: 'tape', kind: 'button', title: 'Pick up the tape', body: 'The tape is the **Distance** tool on the **Measure** tab.', action: 'Click **Measure**, then **Distance**.', target: [U('tool-measure'), U('tab-measure')], place: 'bottom',
