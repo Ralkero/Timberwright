@@ -53,6 +53,8 @@ export interface AppState {
   /** True while a tutorial practice project is open. The user's own project is held aside untouched. */
   practice: boolean;
   highlight: string[];
+  /** Bumped to throw away whatever is typed into the open tool's form (a tutorial step being reset). */
+  formEpoch: number;
 
   dispatch: (cmd: Command, label?: string) => CommandResult;
   confirmPending: (apply: boolean) => void;
@@ -77,7 +79,7 @@ export const useApp = create<AppState>((set, get) => ({
   displayMode: 'shaded', graphics: 'balanced', adaptive: true, ortho: false, snapping: true, isolate: null,
   section: { enabled: false, axis: 0, offset: 0, flip: false },
   leftOpen: true, rightOpen: true, ribbon: 'Build', bottomTab: 'none',
-  status: 'Ready', snapLabel: '', toasts: [], pending: null, recovery: null, kernelReady: false, practice: false, highlight: [],
+  status: 'Ready', snapLabel: '', toasts: [], pending: null, recovery: null, kernelReady: false, practice: false, highlight: [], formEpoch: 0,
 
   dispatch: (cmd, label = cmd.type) => {
     const s = get();

@@ -11,10 +11,10 @@ import { saveProject } from '../state/files';
 import { useApp } from '../state/store';
 import {
   back, closeBrowser, currentLesson, currentStep, dismissWelcome, exitTutorial, lessonById, lessons, makeCtx, next, nextLessonAfter, openBrowser, openWelcome,
-  resetProgress, resetStep, restartLesson, resumeLesson, setHelpMode, showMe, skip, startLesson, suggestedLesson, summary, targetsOf, useTutor,
+  answerRewind, resetProgress, resetStep, restartLesson, resumeLesson, setHelpMode, showMe, skip, startLesson, suggestedLesson, summary, targetsOf, tryAgain, useTutor,
 } from './engine';
 import { helpFor } from './help';
-import type { Step } from './types';
+import { RESULT_LABEL, type Step, type StepResult } from './types';
 
 interface Rect { left: number; top: number; right: number; bottom: number }
 interface Measured { holes: Rect[]; rings: Rect[]; dots: { x: number; y: number }[]; anchor: Rect | null; missing: string | null }
@@ -217,6 +217,10 @@ function LessonOverlay() {
   const done = t.status === 'done';
   const last = t.step === total - 1;
   const showHint = !!step.hint && !done && (t.tries >= 2 || !!t.note);
+  const shown = done && t.result === 'shown';
+  const recorded = t.progress[lesson.id]?.results[step.id];
+  // what the card says about this exercise right now; an earlier result is mentioned while it is being repeated
+  const state: StepResult | 'open' = done ? (t.result ?? 'done') : 'open';
   const arrow = pos.side && m.anchor ? (() => {
     const cx = (m.anchor.left + m.anchor.right) / 2, cy = (m.anchor.top + m.anchor.bottom) / 2;
     if (pos.side === 'left' || pos.side === 'right') return { top: Math.max(18, Math.min(size.h - 18, cy - pos.y)), [pos.side === 'right' ? 'left' : 'right']: -8 } as const;
@@ -239,24 +243,48 @@ function LessonOverlay() {
         {step.figure && <Figure kind={step.figure} />}
         {step.action && <p className={`tut-action${done ? ' ok' : ''}`} data-testid="tut-action"><span className="tut-mark" aria-hidden="true">{done ? '✓' : '➤'}</span><span>{rich(step.action)}</span></p>}
         <div aria-live="polite">
-          {done && !isInfo && <p className="tut-ok" data-testid="tut-done">{t.result === 'shown' ? '✓ Shown for you. Try it yourself any time with “Reset this step”.' : '✓ Done — well done.'}</p>}
+          {done && !isInfo && !shown && <p className="tut-ok" data-testid="tut-done">{t.result === 'skipped' ? 'This step was skipped and set up for you.' : '✓ Done — you did this yourself.'}</p>}
+          {done && shown && <p className="tut-ok" data-testid="tut-done">✓ Demonstrated. Look over the result, then choose:</p>}
+          {t.coach && <p className="tut-coach" data-testid="tut-coach">{t.coach}</p>}
           {!done && t.note && <p className="tut-note" data-testid="tut-note"><b>Not quite.</b> {t.note}</p>}
+          {!done && t.demoFailed && <p className="tut-note" data-testid="tut-demo-failed"><b>The demonstration did not complete this step,</b> so it has not been counted. Press Reset Step and try Show Me once more, or Skip Step to move on.</p>}
           {!done && m.missing && <p className="tut-note" data-testid="tut-missing">The control for this step is not on screen just now. <button type="button" className="btn small" data-testid="tut-bring" onClick={() => { try { step.require?.(makeCtx()); } catch { /* ignore */ } useApp.getState().set({ leftOpen: true, rightOpen: true }); window.setTimeout(() => reveal(step), 80); }}>Take me to it</button></p>}
           {showHint && <p className="tut-hint" data-testid="tut-hint"><b>Tip:</b> {step.hint}</p>}
+          {t.rewindAsk && (
+            <div className="tut-ask" role="alertdialog" aria-label="Repeat this step?" data-testid="tut-rewind">
+              <p><b>Repeating this step undoes the steps after it.</b> The practice project goes back to how it was just before “{step.title}”. Your record of the later steps is kept, and you can do them again or use Show Me. Your own project is not affected.</p>
+              <div className="tut-nav">
+                <button type="button" className="btn" data-testid="tut-rewind-no" onClick={() => answerRewind(false)}>Keep everything</button>
+                <button type="button" className="btn primary" data-testid="tut-rewind-yes" onClick={() => answerRewind(true)}>{t.rewindAsk === 'demo' ? 'Go back and show me' : 'Go back and repeat it'}</button>
+              </div>
+            </div>
+          )}
         </div>
-        <div className="tut-nav">
-          <button type="button" className="btn" data-testid="tut-back" disabled={t.step === 0 || t.busy} onClick={back}>◀ Back</button>
-          {!isInfo && !done && step.showMe && <button type="button" className="btn" data-testid="tut-show" disabled={t.busy} onClick={() => void showMe()}>Show Me</button>}
-          {!isInfo && !done && t.note && <button type="button" className="btn" data-testid="tut-retry" disabled={t.busy} onClick={resetStep}>Try Again</button>}
-          {!isInfo && !done && <button type="button" className="btn" data-testid="tut-skip" disabled={t.busy} onClick={() => void skip()}>Skip Step</button>}
-          {(isInfo || done) && <button type="button" className="btn primary" data-autofocus data-testid="tut-next" disabled={t.busy} onClick={next}>{last ? 'Finish lesson' : 'Next ▶'}</button>}
-        </div>
+        {done && shown && !t.rewindAsk ? (
+          // after a demonstration nothing moves on by itself: the learner decides
+          <div className="tut-choice" data-testid="tut-demo-panel">
+            <button type="button" className="btn primary" data-autofocus data-testid="tut-try-myself" disabled={t.busy} title="Put this exercise back to its start and do it yourself" onClick={() => void resetStep()}>Try It Myself</button>
+            <button type="button" className="btn" data-testid="tut-replay" disabled={t.busy} title="Put this exercise back to its start and watch it again" onClick={() => void showMe()}>Replay Demonstration</button>
+            <button type="button" className="btn" data-testid="tut-next" disabled={t.busy} title="Keep the demonstrated result and go on" onClick={next}>{last ? 'Finish Lesson' : 'Continue to Next Step'}</button>
+            <button type="button" className="btn tut-backbtn" data-testid="tut-back" disabled={t.step === 0 || t.busy} onClick={back}>◀ Back</button>
+          </div>
+        ) : !t.rewindAsk && (
+          <div className="tut-nav">
+            <button type="button" className="btn" data-testid="tut-back" disabled={t.step === 0 || t.busy} title="Return to the step before this one" onClick={back}>◀ Back</button>
+            {!isInfo && !done && step.showMe && <button type="button" className="btn" data-testid="tut-show" disabled={t.busy} title="Watch this step carried out on the real controls" onClick={() => void showMe()}>Show Me</button>}
+            {!isInfo && !done && t.note && <button type="button" className="btn" data-testid="tut-retry" disabled={t.busy} title="Take away what that attempt added and keep your settings, so you can correct them" onClick={tryAgain}>Try Again</button>}
+            {!isInfo && <button type="button" className="btn" data-testid="tut-reset-step" disabled={t.busy} title={done ? 'Put this exercise back to its start and do it again' : 'Put this exercise back to exactly how it started'} onClick={() => void resetStep()}>{done ? 'Do It Again' : 'Reset Step'}</button>}
+            {!isInfo && !done && <button type="button" className="btn" data-testid="tut-skip" disabled={t.busy} title="Go on without doing this step; it is set up for you and recorded as skipped" onClick={() => void skip()}>Skip Step</button>}
+            {(isInfo || done) && <button type="button" className="btn primary" data-autofocus data-testid="tut-next" disabled={t.busy} onClick={next}>{last ? 'Finish lesson' : 'Next ▶'}</button>}
+          </div>
+        )}
         <div className="tut-foot">
           <button type="button" className="tut-link" data-testid="tut-more" aria-expanded={more} onClick={() => setMore(!more)}>More ▾</button>
+          {/* where this exercise stands; kept in the foot so the card is no taller for it */}
+          {!isInfo && <span className={`tut-state s-${state}`} data-testid="tut-state" data-state={state}><span aria-hidden="true">{state === 'done' ? '●' : state === 'shown' ? '◐' : state === 'skipped' ? '○' : '…'}</span> {RESULT_LABEL[state]}{state === 'open' && recorded ? ` (earlier: ${RESULT_LABEL[recorded].toLowerCase()})` : ''}</span>}
           <button type="button" className="tut-link" data-testid="tut-exit" onClick={exitTutorial}>Exit Tutorial</button>
           {more && (
             <div className="tut-more" role="menu">
-              {!isInfo && <button type="button" role="menuitem" data-testid="tut-reset-step" onClick={() => { setMore(false); resetStep(); }}>Reset this step</button>}
               <button type="button" role="menuitem" data-testid="tut-restart" onClick={() => { setMore(false); restartLesson(); }}>Restart this lesson</button>
               <button type="button" role="menuitem" data-testid="tut-to-lessons" onClick={openBrowser}>Choose another lesson</button>
               <button type="button" role="menuitem" data-testid="tut-save-copy" onClick={() => { setMore(false); void saveProject(true); }}>Save this practice project as a file…</button>

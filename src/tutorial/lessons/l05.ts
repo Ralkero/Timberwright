@@ -34,7 +34,7 @@ export const lesson5: Lesson = {
       wrong: (c) => { const n = c.pieces().find((p) => !c.base.project.components[p.id]); return n ? `That is a ${n.nominal ?? 'custom piece'}, ${c.text('prop-length') ?? ''} — not an 8 ft 2x10. Press Undo, set Size to 2x10 and Length to 8', and place it again.` : null; },
       showMe: async () => { await choose('add-size', '2x10'); await typeIn('add-length', "8'"); await choose('add-orient', 'edge'); await press('add-place'); } },
     { id: 'done-tool', kind: 'button', title: 'Put the tool down', body: 'Your 2×10 is on the bench and selected (orange outline). Finish with the tool to see the piece’s own details.', action: 'Click **Done** (or press **Esc**).', target: U('tool-done'), place: 'left',
-      enter: (c) => { c.memo.first = c.pieces(is210)[0]?.id; }, require: panels,
+      enter: (c) => { c.memo.first = (c.pieces((p) => is210(p) && near(p.stock.length, 96, 1e-6))[0] ?? c.pieces(is210)[0])?.id; }, require: panels,
       done: (c) => c.app.tool === 'select', showMe: (c) => c.app.setTool('select') },
     { id: 'relength', kind: 'property', title: 'Change its length', body: 'A piece can be changed any time after it is placed.', action: "Type **10'** in **Stock length** and press **Enter**.", target: [U('prop-length'), PM('first')], place: 'left',
       require: all(panels, selectTool, (c) => { const f = first(c); if (f && !(c.app.selection.length === 1 && c.app.selection[0] === f.id)) c.app.select([f.id]); }),

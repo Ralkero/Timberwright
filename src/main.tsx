@@ -12,7 +12,7 @@ import { detectRenderer, viewportRef, webgl2Available } from './render/viewport'
 import { autosaveNow, readAutosave, startAutosave } from './state/files';
 import { useApp } from './state/store';
 import { App } from './ui/App';
-import { openWelcome, useTutor } from './tutorial';
+import { checkpointCount, openWelcome, useTutor } from './tutorial';
 import { startUpdateCheck, useUpdate } from './update/update';
 import './styles.css';
 
@@ -40,4 +40,4 @@ startAutosave();
 { const q = new URLSearchParams(location.search); if (!q.has('fresh') || q.has('update')) startUpdateCheck(q.has('update') ? 0 : 4000); }
 
 // Hooks for the automated tests and the benchmark script. They expose only what the interface itself uses.
-(window as unknown as Record<string, unknown>).__timberwright = { useApp, useTutor, useLabels, useUpdate, labelLayerRef, viewportRef, autosaveNow, execute, evaluate, toWorld, serializeProject, parseProject, buildInventory, runChecks };
+(window as unknown as Record<string, unknown>).__timberwright = { checkpointCount, useApp, useTutor, useLabels, useUpdate, labelLayerRef, viewportRef, autosaveNow, execute, evaluate, toWorld, serializeProject, parseProject, buildInventory, runChecks };

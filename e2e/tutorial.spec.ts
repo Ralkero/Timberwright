@@ -273,7 +273,8 @@ test.describe('navigation and progress', () => {
     for (const id of ['welcome', 'drawing', 'topbar', 'build']) await nextInfo(page, id);
     await waitStep(page, 'tab-layout');
     await page.getByTestId('tut-show').click();
-    await expect(page.getByTestId('tut-done')).toContainText('Shown for you');
+    await expect(page.getByTestId('tut-done')).toContainText('Demonstrated');
+    await expect(page.getByTestId('tut-demo-panel')).toBeVisible();
     await finished(page, 'shown');
     expect(await read(page, (tw: TW) => tw.useApp.getState().ribbon)).toBe('Layout'); // the real tab really changed
     expect((await tutor(page)).progress['getting-started'].results['tab-layout']).toBe('shown');
@@ -288,14 +289,12 @@ test.describe('navigation and progress', () => {
     await expect(card(page)).toHaveAttribute('data-result', 'shown');
     await page.waitForTimeout(1800);                       // a demonstration does not hurry on by itself
     expect(await stepId(page)).toBe('tab-modify');
-    await page.getByTestId('tut-more').click(); await page.getByTestId('tut-reset-step').click();
+    await page.getByTestId('tut-try-myself').click();
     await expect(card(page)).toHaveAttribute('data-status', 'active');
     expect(await read(page, (tw: TW) => tw.useApp.getState().ribbon)).toBe('Layout');   // put back as it was when the step began
     await page.getByTestId('tab-modify').click();
     await expect(card(page)).toHaveAttribute('data-result', 'done');
     expect((await tutor(page)).progress['getting-started'].results['tab-modify']).toBe('done');
-    return;
-    expect((await tutor(page)).progress['getting-started'].results['tab-layout']).toBe('done');
   });
 });
 

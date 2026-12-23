@@ -2,7 +2,7 @@
  * Tool forms shown at the top of the right-hand panel. Every button here ends in an ordinary construction
  * command (`dispatch`), the same commands the sample projects are scripted from.
  */
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { v, type Vec3 } from '../core/math';
 import { crosscutPlane } from '../core/geometry/machining';
 import { evaluateWaste, kernelReady } from '../core/geometry/solid';
@@ -259,17 +259,18 @@ function ReferenceForm({ tool }: { tool: ToolId }) {
   const dispatch = useApp((s) => s.dispatch);
   const [draft, setDraft] = useState<RefDraft>(REF_DEFAULT[tool]!);
   const [name, setName] = useState('');
-  const [added, setAdded] = useState('');
+  // what was last added, and as which layout line: the preview stays hidden only while that line is still in the drawing
+  const [added, setAdded] = useState<{ sig: string; id: string } | null>(null);
   const add = () => {
     const r = dispatch({ type: 'addReference', ref: { ...(draft as unknown as ReferenceInput), ...(name ? { name } : {}) } }, 'Add layout geometry');
-    if (r.report.ok && r.report.createdRefs[0]) { setAdded(JSON.stringify(draft)); useApp.getState().selectRef(r.report.createdRefs[0]); if (draft.type === 'polygon') setDraft(REF_DEFAULT[tool]!); setName(''); }
+    if (r.report.ok && r.report.createdRefs[0]) { setAdded({ sig: JSON.stringify(draft), id: r.report.createdRefs[0] }); useApp.getState().selectRef(r.report.createdRefs[0]); if (draft.type === 'polygon') setDraft(REF_DEFAULT[tool]!); setName(''); }
   };
   const project = useApp((s) => s.project);
   const fmt = useFmt();
   // the thing "Add to layout" will draw, shown before it is added
   useAnnots(() => {
     const d = draft as unknown as Reference;
-    if (JSON.stringify(draft) === added) return []; // just added: the real one is in the drawing now
+    if (added && JSON.stringify(draft) === added.sig && project.references[added.id]) return []; // just added: the real one is in the drawing now
     const what = tool === 'ref-centerline' ? 'centerline' : REF_TYPE_LABEL[d.type].toLowerCase();
     const note = d.type === 'circle' ? `${fmt(d.radius * 2)} across`
       : d.type === 'offset' ? `${fmt(Math.abs(d.distance))} ${d.distance >= 0 ? 'outside' : 'inside'} ${project.references[d.sourceId]?.name ?? ''}`.trim()
@@ -913,6 +914,7 @@ export const TOOL_TITLE: Partial<Record<ToolId, string>> = {
 export function ToolPanel() {
   const tool = useApp((s) => s.tool);
   const setTool = useApp((s) => s.setTool);
+  const epoch = useApp((s) => s.formEpoch);
   const title = TOOL_TITLE[tool];
   if (!title) return null;
   let body: ReactNode = null;
@@ -941,7 +943,8 @@ export function ToolPanel() {
   return (
     <div className="toolcard" data-testid="toolcard">
       <div className="tc-head"><span>{title}</span><button type="button" className="btn small" data-testid="tool-done" onClick={() => setTool('select')}>Done</button></div>
-      {body}
+      {/* a new epoch (a tutorial step being reset) starts the form again from its defaults */}
+      <Fragment key={epoch}>{body}</Fragment>
     </div>
   );
 }

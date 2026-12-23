@@ -23,10 +23,32 @@ None of it is compulsory. Tick **Don't show this introduction again** to stop it
 - Every lesson uses a **practice project**. Your own drawing — saved or not — is set aside and comes back exactly
   as you left it, with its Undo history. The blue **Tutorial Practice** label in the top bar shows when you are
   practising.
-- On every card: **Back**, **Show Me** (the program does the step while you watch), **Skip Step** and
-  **Exit Tutorial**. Under **More**: reset this step, restart the lesson, open the lesson list.
-- If you do something else by mistake the card says what happened and how to put it right. You cannot get stuck:
+- The buttons on every card:
+  - **Back** — return to the step before. Nothing in the practice project changes; a finished step shows as
+    finished.
+  - **Show Me** — the program carries out the step on the real controls while you watch. It always starts from
+    how the step began, so anything a failed attempt left behind is cleared first. When it has finished it waits
+    for you: **Try It Myself** (puts the exercise back and lets you do it), **Replay Demonstration**, or
+    **Continue to Next Step**.
+  - **Try Again** (after a mistake) — takes away what the attempt added and keeps what you typed, so you can
+    correct the one setting that was wrong.
+  - **Reset Step** — puts the practice project back to exactly how it was before this exercise: layout, lumber,
+    selection, tool, the boxes in the form, the view and Undo. Earlier steps are kept. On a finished step the same
+    button reads **Do It Again**.
+  - **Skip Step** — goes on without doing it. The step is set up for you so later steps still work, and it is
+    recorded as skipped.
+  - **Next** — on a step you have finished, or one that is only to read.
+- Each exercise shows where it stands: *In progress*, *Completed independently*, *Completed with demonstration*
+  or *Skipped*. Doing a demonstrated step yourself changes it to *Completed independently*.
+- You can go Back to an exercise and repeat it. If you had already gone further, the card says that repeating it
+  undoes the steps after it (in the practice project only) and asks before doing so.
+- If you do something else by mistake the card says which setting was wrong and what it should be. A correct
+  second attempt counts at once, even if the first one is still in the drawing. You cannot get stuck: Reset Step,
   Skip and Exit always work.
+- In a lesson, a **✓** beside a name in the drawing means "this is what the form holds, and it is the one the step
+  asks for". A **✗** means the form holds a different one. Neither means anything has been added yet — the card
+  says "Your settings are correct. Click Add to layout…" when only the button is left.
+- Under **More**: restart the lesson, open the lesson list, save the practice project.
 - **Help** in the top bar: start, resume, replay any lesson, reset progress, and **Save practice project as…** if
   you want to keep what you built in a lesson.
 - **Help → What's this?** then click any button or box to read what it does. **Esc** to finish. Holding the mouse

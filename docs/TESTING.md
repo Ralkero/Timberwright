@@ -40,7 +40,19 @@ they read progress only to assert on it.
 | Saving a practice project separately | practice sandbox (second test) |
 | Lesson 1 completed by hand; summary reads "16 of 16 exercises on your own" | lesson 1 |
 | Skip, back, exit midway, resume after restart, replay, reset progress | navigation and progress |
-| Show Me recorded as shown, not done; does not auto-advance; reset step + doing it by hand upgrades it | navigation and progress (second test) |
+| Show Me recorded as shown, not done; does not auto-advance; Try It Myself + doing it by hand upgrades it | navigation and progress (second test) |
+| Lesson 8 step 6: clean completion; count typed without Enter; "settings correct, click Add" remark | tutorial-steps: first test |
+| Wrong outer circle then a correction without Undo is accepted at once; the message names the wrong setting; later steps use the accepted lines, and cutting to the abandoned ones is explained | tutorial-steps: second test |
+| Wrong count then Undo; stale correction disappears; Try Again keeps the form | tutorial-steps: third test |
+| Several abandoned radial sets in any order; Do It Again clears them | tutorial-steps: fourth test |
+| Circles chosen from labels in the drawing give the same command as the lists; ✓ / ✗ on labels follow the step | tutorial-steps: second and fifth tests |
+| Show Me from a stuck state starts clean and passes the step's own check; panel with three choices; no auto-advance; replay does not pile up geometry; Try It Myself restores project, history, tool and form; by hand afterwards upgrades to done; lesson then runs to its end | tutorial-steps: sixth test |
+| Reset Step six times: identical project, history, selection, tool, view and checkpoint count each time | tutorial-steps: seventh test |
+| Back to a finished exercise, decline and accept the "undoes later steps" question, consistent checkpoint afterwards | tutorial-steps: eighth test |
+| Skip sets up from a clean start, says so, records skipped | tutorial-steps: ninth test |
+| Lesson 7: wrong line then right line without Undo | tutorial-steps: lesson 7 |
+| The user's own project, history and selection after attempts, demonstrations, resets and exit; no checkpoints kept | tutorial-steps: last test |
+| `accept` / `held` / `attempts` / `leftovers`; no lesson looks objects up by position | unit: "which object an exercise is about" |
 | Camera steps need real camera movement (drag, right-drag, wheel, double-click, view buttons) | lesson 2 |
 | 3D highlight is on the right piece, follows the camera and a window resize; highlighting changes nothing in the project; wrong piece gets specific guidance; keyboard alternative accepted | lesson 3 |
 | Collapsed side panel reported and recoverable; hint after repeated tries | lesson 3 (second test) |

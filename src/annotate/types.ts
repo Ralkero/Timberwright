@@ -53,8 +53,13 @@ export interface Annot {
   field?: string | string[];
   /** 'active': only shown while one of its fields is hovered or focused. */
   when?: 'always' | 'active';
-  /** Show a confirmation check. */
+  /** Show a confirmation check: this is what the form currently holds. It says nothing about anything having been added. */
   accepted?: boolean;
+  /**
+   * Set while a lesson is asking for a particular choice: 'match' = the form holds the one the step asks for,
+   * 'mismatch' = the form holds a different one (shown as a cross, never as a check).
+   */
+  verdict?: 'match' | 'mismatch';
   /** Clicking the label (or the geometry) calls this. It must go through the same path as the control it mirrors. */
   onSelect?: () => void;
   /** Shown under the label on hover when it is selectable ("Click to use as Inner circle"). */

@@ -10,6 +10,8 @@ const pick = (name: string) => ({
 const crossOpen = (name: string) => async (c: Ctx) => { if (!onlySel(c, name)) selectByName(c, name); await openTool(c, 'Cut', 'cut-cross'); };
 const needCross = (name: string) => (c: Ctx) => { panels(c); if (!onlySel(c, name)) selectByName(c, name); if (c.app.ribbon !== 'Cut') c.app.set({ ribbon: 'Cut' }); if (c.app.tool !== 'cut-cross') c.app.setTool('cut-cross'); };
 const cross = (c: Ctx, name: string) => ops(c.named(name), 'crosscut');
+/** The crosscut made on this board during the current step (not one that was already there). */
+const madeCut = (c: Ctx, name: string) => { const p = c.named(name), was = p && c.base.project.components[p.id]; const l = cross(c, name).filter((x) => !was?.ops.some((b) => b.id === x.id)); return l[l.length - 1]; };
 const angled = (name: string, miter: number, bevel: number) => (c: Ctx) => {
   const p = c.named(name); if (!p) return false;
   const o = cross(c, name).find((x) => near(Math.abs(x.miter), miter, 0.01) && near(Math.abs(x.bevel), bevel, 0.01));
@@ -17,7 +19,7 @@ const angled = (name: string, miter: number, bevel: number) => (c: Ctx) => {
   const g = cut(p); return g.ok && g.volume < g.full - 0.5; // the solid really lost material
 };
 const wrongAngle = (name: string, miter: number, bevel: number) => (c: Ctx) => {
-  const o = cross(c, name).find((x) => !c.base.project.components[c.named(name)!.id]?.ops.some((b) => b.id === x.id));
+  const o = madeCut(c, name);
   return o ? `That cut is ${Math.abs(o.miter)}° miter, ${Math.abs(o.bevel)}° bevel. Press Undo, set Miter ${miter}° and Bevel ${bevel}°, and cut again.` : null;
 };
 
@@ -36,7 +38,7 @@ export const lesson6: Lesson = {
     info('preview', 'Look before you cut', 'The **red** part in the drawing is the waste that will come off. Everything else is kept. The figures here give the kept length.', U('cut-readout'), { place: 'left', require: needCross('Board A') }),
     { id: 'make', kind: 'machining', title: 'Make the cut', body: 'Nothing changes until you press the button.', action: 'Click **Make the cut**.', target: U('cut-apply'), place: 'left', require: needCross('Board A'),
       done: (c) => { const p = c.named('Board A'); return !!p && cross(c, 'Board A').some((o) => near(o.at, 84, 1e-6) && o.miter === 0 && o.bevel === 0) && near(cut(p).length, 84, 0.01); },
-      wrong: (c) => { const o = cross(c, 'Board A')[0]; return o ? `That cut is at ${c.text('prop-finished') ?? 'another place'}. Press Undo, type 7' in Cut at, and cut again.` : null; },
+      wrong: (c) => { const o = madeCut(c, 'Board A'); return o ? `That cut is ${Number((o.at / 12).toFixed(3))} ft from the start end${o.miter || o.bevel ? `, at ${Math.abs(o.miter)}° miter and ${Math.abs(o.bevel)}° bevel` : ''}. This exercise needs a square cut at 7 ft. Press Undo, type 7' in Cut at, and cut again.` : null; },
       showMe: async () => { await typeIn('cut-at', "7'"); await typeIn('cut-miter', '0'); await typeIn('cut-bevel', '0'); await press('cut-apply'); } },
     { ...pick('Board B'), require: selectTool },
     { id: 'miter', kind: 'machining', title: 'A 45° miter', body: 'A **miter** angles the cut across the wide face — the saw swings on its table.', figure: 'miter', action: 'Open **Crosscut / miter / bevel**, set **Miter** to **45**, press **Enter**, then **Make the cut**.', target: [U('cut-miter'), U('cut-apply'), U('tool-cut-cross')], place: 'left',
@@ -64,7 +66,7 @@ export const lesson6: Lesson = {
       showMe: async (c) => { selectByName(c, 'Practice post'); await openTool(c, 'Cut', 'cut-hole'); await press('hole-apply'); } },
     { id: 'edit', kind: 'property', title: 'Change a cut afterwards', body: 'The cuts on a board are listed in Details, in the order they were made. Board A was cut at 7 ft.', action: "Click **Done**, select **Board A**, and change its cut’s **Cut at** to **6'**.", target: [U('op-0-at'), P('Board A'), U('tool-done')], place: 'left',
       done: (c) => { const p = c.named('Board A'); return !!p && cross(c, 'Board A').some((o) => near(o.at, 72, 1e-6)) && near(cut(p).length, 72, 0.01); },
-      wrong: (c) => { const o = cross(c, 'Board A')[0]; return o && !near(o.at, 84, 1e-6) && !near(o.at, 72, 1e-6) ? "That moved the cut somewhere else. Type 6' in the Cut at box of the listed cut." : null; },
+      wrong: (c) => { const was = c.base.project.components[c.named('Board A')?.id ?? '']; const o = cross(c, 'Board A').find((x) => { const b = was?.ops.find((y) => y.id === x.id); return !!b && b.type === 'crosscut' && !near(b.at, x.at, 1e-6) && !near(x.at, 72, 1e-6); }); return o ? `That moved the cut to ${Number((o.at / 12).toFixed(3))} ft, not 6 ft. Type 6' in the Cut at box of the listed cut.` : null; },
       hint: 'The list of cuts only shows when the Select tool is in use — click Done on the tool first, then click Board A.',
       showMe: async (c) => { c.app.setTool('select'); selectByName(c, 'Board A'); await new Promise((r) => setTimeout(r, 60)); await typeIn('op-0-at', "6'"); } },
     { id: 'off', kind: 'property', title: 'Switch a cut off', body: 'A cut can be switched off without losing it — the board goes back to full length, and the cut is still on the list.', action: 'Click **In use** on Board A’s cut to switch it off.', target: U('op-0-enabled'), place: 'left', require: all(panels, selectTool, (c) => { if (!onlySel(c, 'Board A')) selectByName(c, 'Board A'); }),

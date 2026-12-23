@@ -497,7 +497,7 @@ test.describe('lesson 8 through the viewport labels', () => {
     await type(page, 'ref-sides', '12'); await page.getByTestId('ref-fit').selectOption('corners'); await page.getByTestId('ref-add').click();
     await page.waitForTimeout(500);
     await expect(card(page)).toHaveAttribute('data-status', 'active');
-    await expect(card(page)).toContainText('not tied to the walkway edge');
+    await expect(card(page)).toContainText('follows Circle 1, not the walkway edge');
     // the right one is still being asked for
     await expect(requested(page)).toContainText('Offset boundary 2');
     await page.getByTestId('undo').click();

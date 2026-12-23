@@ -14,6 +14,7 @@ import { registry } from '../annotate/store';
 import { labelLayerRef } from '../annotate/layer';
 import { shapeOf } from '../annotate/geometry';
 import type { StepLabel } from '../annotate/types';
+import type { Project } from '../core/model/types';
 import type { Ctx, Lesson, LessonProgress, Step, StepResult, Target } from './types';
 
 export type Screen = 'none' | 'welcome' | 'browser' | 'lesson' | 'complete';
@@ -36,8 +37,17 @@ export interface TutorState {
   /** Short correction shown when the learner did something else. */
   note: string | null;
   tries: number;
+  /** A neutral remark about the learner's progress in this step (not an error). */
+  coach: string | null;
   /** A demonstration is running or has run for this step. */
   assisted: boolean;
+  /** A demonstration ran but the step's own check did not pass afterwards. It is never counted as completed. */
+  demoFailed: boolean;
+  /**
+   * Repeating an earlier step puts the practice project back to before it, which undoes the later steps.
+   * The learner is asked first; this holds what they asked for.
+   */
+  rewindAsk: null | 'reset' | 'demo';
   busy: boolean;
   /** "What's this?" mode. */
   help: boolean;
@@ -47,7 +57,7 @@ export interface TutorState {
 }
 const saved = load();
 export const useTutor = create<TutorState>(() => ({
-  screen: 'none', lessonId: null, step: 0, status: 'active', result: null, note: null, tries: 0, assisted: false, busy: false, help: false,
+  screen: 'none', lessonId: null, step: 0, status: 'active', result: null, note: null, coach: null, tries: 0, assisted: false, demoFailed: false, rewindAsk: null, busy: false, help: false,
   progress: saved.progress, introDismissed: saved.introDismissed, last: saved.last,
 }));
 const persist = () => { const s = useTutor.getState(); save({ progress: s.progress, introDismissed: s.introDismissed, last: s.last }); };
@@ -62,10 +72,18 @@ export const targetsOf = (s: Step | null): Target[] => (!s?.target ? [] : Array.
 export const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ───────────────────────── run-time (not reactive) ─────────────────────────
-type Entry = Pick<AppState, 'history' | 'project' | 'selection' | 'selectedRef' | 'tool' | 'ribbon' | 'displayMode' | 'isolate' | 'bottomTab' | 'leftOpen' | 'rightOpen' | 'ortho' | 'section'> & { camera: Ctx['base']['camera'] };
+type Entry = Pick<AppState, 'history' | 'project' | 'selection' | 'selectedRef' | 'tool' | 'ribbon' | 'displayMode' | 'isolate' | 'bottomTab' | 'leftOpen' | 'rightOpen' | 'ortho' | 'section' | 'pending'> & { camera: Ctx['base']['camera'] };
+/** The practice session exactly as it stood before an exercise began. Project data is immutable, so this is a handful of references, not a copy. */
+type Checkpoint = Entry & { memo: Record<string, unknown> };
 const rt = {
   base: null as Ctx['base'] | null,
-  entry: null as Entry | null,
+  /** One checkpoint per step reached in this sitting of the lesson. */
+  checkpoints: new Map<number, Checkpoint>(),
+  /** The furthest step reached; repeating an earlier one undoes the later ones. */
+  furthest: 0,
+  settled: null as (() => void) | null,
+  /** The project as it stood the moment the current step opened: what "made during this step" is measured against. */
+  start: null as Project | null,
   clicked: new Set<string>(),
   typed: new Map<string, string>(),
   memo: {} as Record<string, unknown>,
@@ -96,6 +114,7 @@ export function makeCtx(): Ctx {
   const all = () => Object.values(app.project.components);
   return {
     app, project: app.project, vp, base, cam, memo: rt.memo,
+    isNew: (id) => { const p0 = rt.start; return !!p0 && !(id in p0.references) && !(id in p0.arrays) && !(id in p0.components); },
     typed: (id) => rt.typed.get(id) ?? null,
     clicked: (id) => (typeof id === 'string' ? rt.clicked.has(id) : [...rt.clicked].some((c) => id.test(c))),
     text: (id) => { const el = document.querySelector<HTMLElement>(`[data-testid="${id}"]`); if (!el) return null; return el instanceof HTMLInputElement || el instanceof HTMLSelectElement ? el.value : (el.textContent ?? ''); },
@@ -111,10 +130,30 @@ function captureBase() {
   rt.base = { project: app.project, selection: app.selection, camera, past: app.history.past.length, future: app.history.future.length, tool: app.tool, ribbon: app.ribbon, ...(camera ? { zoom0: camera.zoom } : {}) } as Ctx['base'];
   rt.clicked.clear(); rt.typed.clear();
 }
-function captureEntry() {
+/** Remember how things stand before the exercise. A checkpoint that already exists is kept: it is still the state before this step. */
+function captureCheckpoint(index: number): boolean {
+  if (rt.checkpoints.has(index)) return false;
   const s = useApp.getState();
-  rt.entry = { history: s.history, project: s.project, selection: s.selection, selectedRef: s.selectedRef, tool: s.tool, ribbon: s.ribbon, displayMode: s.displayMode, isolate: s.isolate, bottomTab: s.bottomTab, leftOpen: s.leftOpen, rightOpen: s.rightOpen, ortho: s.ortho, section: s.section, camera: viewportRef.current?.cameraState() ?? null };
+  rt.checkpoints.set(index, { memo: { ...rt.memo }, history: s.history, project: s.project, selection: s.selection, selectedRef: s.selectedRef, tool: s.tool, ribbon: s.ribbon, displayMode: s.displayMode, isolate: s.isolate, bottomTab: s.bottomTab, leftOpen: s.leftOpen, rightOpen: s.rightOpen, ortho: s.ortho, section: s.section, pending: s.pending, camera: viewportRef.current?.cameraState() ?? null });
+  return true;
 }
+/** Put the practice session back to a checkpoint: project, layout, undo history, selection, tool, forms, view. Later checkpoints no longer apply. */
+function restoreCheckpoint(index: number): boolean {
+  const cp = rt.checkpoints.get(index); if (!cp) return false;
+  const s = useApp.getState();
+  s.pick?.onCancel?.();
+  const { camera, memo, ...state } = cp;
+  // a new form epoch throws away whatever was typed into the open tool's form (see ToolPanel)
+  // (a change that was waiting for review when the step opened is waiting again: `pending` is part of the checkpoint)
+  useApp.setState({ ...state, pick: null, highlight: [], snapLabel: '', formEpoch: s.formEpoch + 1 });
+  rt.memo = { ...memo };
+  if (camera) viewportRef.current?.setCamera(camera.position, camera.target);
+  for (const k of [...rt.checkpoints.keys()]) if (k > index) rt.checkpoints.delete(k);
+  rt.furthest = index;
+  return true;
+}
+/** For tests and diagnostics: how many checkpoints are held. */
+export const checkpointCount = () => rt.checkpoints.size;
 
 function guideIds(step: Step | null, c: Ctx): string[] {
   const ids: string[] = [];
@@ -174,15 +213,19 @@ function evaluate() {
   const c = makeCtx();
   viewportRef.current?.setGuide(guideIds(step, c));
   publishLabels(step, c);
-  if (t.status !== 'active' || !step.done || !rt.base || t.busy) return;
+  if (!step.done || !rt.base || t.busy) return;
+  if (t.status !== 'active') { const coach = remark(step, c); if (coach !== t.coach) useTutor.setState({ coach }); return; }
   let ok = false;
   try { ok = step.done(c); } catch { ok = false; }
-  if (ok) { complete(t.assisted ? 'shown' : 'done', true); return; }
+  // something worth reading about the finished step (a left-over attempt): then it waits for Next instead of moving on
+  if (ok) { const coach = remark(step, makeCtx()); complete(t.assisted ? 'shown' : 'done', !coach); useTutor.setState({ coach }); return; }
   let note: string | null = null;
   const acted = c.project !== rt.base.project || c.app.selection !== rt.base.selection || c.app.tool !== rt.base.tool || c.app.ribbon !== rt.base.ribbon || rt.clicked.size > 0 || rt.typed.size > 0 || c.cam.turnedDeg > 1;
   if (acted) { try { note = step.wrong?.(c) ?? null; } catch { note = null; } }
-  if (note !== t.note) useTutor.setState({ note, tries: note ? t.tries + 1 : t.tries });
+  const coach = note ? null : remark(step, c);
+  if (note !== t.note || coach !== t.coach) useTutor.setState({ note, coach, tries: note && note !== t.note ? t.tries + 1 : t.tries });
 }
+function remark(step: Step, c: Ctx): string | null { try { return step.coach?.(c) ?? null; } catch { return null; } }
 export function schedule() {
   if (rt.raf) return;
   rt.raf = requestAnimationFrame(() => { rt.raf = 0; evaluate(); });
@@ -198,7 +241,7 @@ function record(result: StepResult) {
   persist();
 }
 function complete(result: StepResult, live: boolean) {
-  useTutor.setState({ status: 'done', result, note: null });
+  useTutor.setState({ status: 'done', result, note: null, demoFailed: false });
   record(result);
   clearTimeout(rt.advance);
   // A step the learner did moves on by itself; a demonstration waits for Next so it can be read (or tried again).
@@ -235,7 +278,7 @@ function detach() {
   rt.unsub = [];
   cancelAnimationFrame(rt.raf); rt.raf = 0;
   clearTimeout(rt.advance); clearTimeout(rt.settle);
-  rt.base = null; rt.entry = null; rt.clicked.clear(); rt.typed.clear();
+  rt.base = null; rt.start = null; rt.checkpoints.clear(); rt.furthest = 0; rt.settled?.(); rt.settled = null; rt.clicked.clear(); rt.typed.clear();
   viewportRef.current?.setGuide([]);
   rt.labelSig = ''; registry.setTutorial(null);
 }
@@ -251,8 +294,15 @@ function pieceTargetsVisible(step: Step, c: Ctx): boolean {
   return inside && Math.max(w, h) >= 28; // on screen and big enough to click
 }
 
-function enterStep(index: number, opts: { fresh?: boolean } = {}) {
-  const lesson = currentLesson(); if (!lesson) return;
+/** Open a step. The promise settles when the step is live (camera at rest, starting state recorded) or has been superseded. */
+function enterStep(index: number, opts: { fresh?: boolean } = {}): Promise<void> {
+  rt.settled?.(); rt.settled = null;
+  const p = new Promise<void>((res) => { rt.settled = res; });
+  enterStepNow(index, opts);
+  return p;
+}
+function enterStepNow(index: number, opts: { fresh?: boolean }) {
+  const lesson = currentLesson(); if (!lesson) { rt.settled?.(); return; }
   const i = Math.max(0, Math.min(lesson.steps.length - 1, index));
   const step = lesson.steps[i]!;
   rt.token++;
@@ -260,10 +310,15 @@ function enterStep(index: number, opts: { fresh?: boolean } = {}) {
   rt.base = null;
   const t = useTutor.getState();
   const prev = t.progress[lesson.id] ?? { step: 0, completed: false, results: {} };
-  useTutor.setState({ step: i, status: 'active', result: null, note: null, tries: 0, assisted: false, busy: false, last: lesson.id, progress: { ...t.progress, [lesson.id]: { ...prev, step: i } } });
+  rt.furthest = Math.max(rt.furthest, i);
+  useTutor.setState({ step: i, status: 'active', result: null, note: null, coach: null, tries: 0, assisted: false, demoFailed: false, rewindAsk: null, busy: false, last: lesson.id, progress: { ...t.progress, [lesson.id]: { ...prev, step: i } } });
   persist();
   try { step.require?.(makeCtx()); } catch { /* a missing target is reported by the overlay */ }
   if (opts.fresh !== false) { try { step.enter?.(makeCtx()); } catch { /* ignore */ } }
+  // The starting state is recorded at once, before the camera glides: whatever the learner does from this moment
+  // on belongs to this exercise, even in the half second before the card stops moving.
+  const firstVisit = captureCheckpoint(i);
+  rt.start = useApp.getState().project;
   const vp = viewportRef.current;
   let moved = false;
   if (vp) {
@@ -275,7 +330,9 @@ function enterStep(index: number, opts: { fresh?: boolean } = {}) {
   const token = rt.token;
   const settle = () => {
     if (token !== rt.token) return;
-    captureBase(); captureEntry();
+    captureBase();
+    if (firstVisit) { const cp = rt.checkpoints.get(i); if (cp) cp.camera = viewportRef.current?.cameraState() ?? null; } // the view the step opened with, once it has come to rest
+    const done0 = rt.settled; rt.settled = null;
     const s = currentStep();
     // already satisfied on arrival (the learner got ahead, or came Back): show it as done, do not rush on
     if (s?.done) {
@@ -287,6 +344,7 @@ function enterStep(index: number, opts: { fresh?: boolean } = {}) {
       }
     }
     schedule();
+    done0?.();
   };
   // while the camera glides to the target the step is not yet live (its buttons wait)
   if (step.frame && step.labels) {
@@ -314,7 +372,7 @@ const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()
 export async function startLesson(id: string, fromStep = 0): Promise<void> {
   const lesson = lessonById(id); if (!lesson) return;
   detach();
-  useTutor.setState({ screen: 'lesson', lessonId: id, step: 0, status: 'active', result: null, note: null, tries: 0, assisted: false, busy: true, help: false });
+  useTutor.setState({ screen: 'lesson', lessonId: id, step: 0, status: 'active', result: null, note: null, coach: null, tries: 0, assisted: false, demoFailed: false, rewindAsk: null, busy: true, help: false });
   await enterPractice();
   useApp.getState().set({ status: `Preparing practice project for lesson ${lesson.number}…` });
   await nextFrame();
@@ -333,10 +391,12 @@ export async function startLesson(id: string, fromStep = 0): Promise<void> {
   for (let i = 0; i < start; i++) {
     const st = lesson.steps[i]!;
     useTutor.setState({ step: i });
-    try { st.require?.(makeCtx()); st.enter?.(makeCtx()); captureBase(); await st.showMe?.(makeCtx()); } catch { /* keep going */ }
+    // each replayed step gets its checkpoint too, so it can be gone Back to and repeated like any other
+    try { st.require?.(makeCtx()); st.enter?.(makeCtx()); captureBase(); captureCheckpoint(i); rt.start = useApp.getState().project; await st.showMe?.(makeCtx()); await nextFrame(); st.done?.(makeCtx()); } catch { /* keep going */ }
   }
+  rt.base = null;
   useTutor.setState({ busy: false });
-  enterStep(start);
+  void enterStep(start);
 }
 export const resumeLesson = (id: string) => startLesson(id, useTutor.getState().progress[id]?.completed ? 0 : useTutor.getState().progress[id]?.step ?? 0);
 export const restartLesson = () => { const l = currentLesson(); if (l) void startLesson(l.id, 0); };
@@ -346,36 +406,92 @@ export function next() {
   const t = useTutor.getState();
   if (t.status === 'active') { const s = currentStep(); if (s && !s.done) record('done'); }
   if (t.step >= lesson.steps.length - 1) { finishLesson(); return; }
-  enterStep(t.step + 1);
+  void enterStep(t.step + 1);
 }
-export function back() { const t = useTutor.getState(); if (t.step > 0) enterStep(t.step - 1, { fresh: false }); }
-export async function showMe() {
-  const step = currentStep(); if (!step?.showMe) return;
-  useTutor.setState({ assisted: true, busy: true, note: null });
-  try { await step.showMe(makeCtx()); } catch { /* the step stays open */ }
-  useTutor.setState({ busy: false });
+/** Back: return to the preceding step. Nothing in the practice project changes; a finished step is shown as finished. */
+export function back() { const t = useTutor.getState(); if (t.step > 0) void enterStep(t.step - 1, { fresh: false }); }
+
+/** Later steps were reached after this one, so putting this one back to its start undoes them. */
+export const laterWork = () => rt.furthest > useTutor.getState().step;
+const settleFrames = () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+
+/**
+ * Reset Step: put the practice session back to exactly how it was before this exercise began — geometry, layout,
+ * undo history, selection, tool, form values and view — keeping every earlier step. Failed attempts and
+ * demonstrations made in this step are gone. If later steps were already reached, the learner is asked first.
+ */
+export function resetStep(confirmed = false): Promise<void> {
+  const i = useTutor.getState().step;
+  if (!rt.checkpoints.has(i)) return Promise.resolve();
+  if (laterWork() && !confirmed) { useTutor.setState({ rewindAsk: 'reset' }); return Promise.resolve(); }
+  restoreCheckpoint(i);
+  return enterStep(i, { fresh: false });
+}
+/**
+ * Try Again: take away what the unsuccessful attempt added (the project and its undo history go back to the start
+ * of the step) but leave the tool open with its settings as typed, so one wrong setting can be corrected.
+ */
+export function tryAgain() {
+  const cp = rt.checkpoints.get(useTutor.getState().step); if (!cp) return;
+  const s = useApp.getState();
+  s.pick?.onCancel?.();
+  useApp.setState({ history: cp.history, project: cp.project, selection: cp.selection, selectedRef: cp.selectedRef, pick: null, pending: cp.pending });
+  rt.memo = { ...cp.memo };
+  rt.start = cp.project;
+  captureBase();
+  useTutor.setState({ note: null, coach: null, demoFailed: false, assisted: false });
   schedule();
 }
-/** Skip: the step is marked skipped. If it changes the project, its demonstration is run so later steps still work. */
+/**
+ * Show Me: demonstrate the step on the real controls, always from the step's own starting state so that nothing a
+ * failed attempt left behind can interfere. The demonstration only counts if the step's ordinary check then passes —
+ * the same check the learner has to pass. It never moves on by itself: the learner chooses what happens next.
+ */
+export async function showMe(confirmed = false): Promise<void> {
+  const step = currentStep(); if (!step?.showMe) return;
+  const i = useTutor.getState().step;
+  if (laterWork() && !confirmed) { useTutor.setState({ rewindAsk: 'demo' }); return; }
+  if (rt.checkpoints.has(i)) { restoreCheckpoint(i); await enterStep(i, { fresh: false }); }
+  const token = rt.token;
+  if (useTutor.getState().step !== i || useTutor.getState().screen !== 'lesson') return;
+  useTutor.setState({ assisted: true, busy: true, note: null, coach: null, demoFailed: false });
+  try { await step.showMe(makeCtx()); } catch { /* reported below: the check will not pass */ }
+  if (token !== rt.token) return;
+  useTutor.setState({ busy: false });
+  // give the result time to be seen by the ordinary check (camera moves take a moment)
+  for (let n = 0; n < 90 && token === rt.token && useTutor.getState().status !== 'done'; n++) { schedule(); await settleFrames(); }
+  if (token === rt.token && useTutor.getState().status !== 'done') useTutor.setState({ demoFailed: true });
+}
+/** Answer to "repeating this step undoes later ones — go ahead?" */
+export function answerRewind(yes: boolean) {
+  const ask = useTutor.getState().rewindAsk;
+  useTutor.setState({ rewindAsk: null });
+  if (!yes || !ask) return;
+  if (ask === 'reset') void resetStep(true); else void showMe(true);
+}
+/**
+ * Skip: move on without claiming the step. If later steps need what this one makes, it is carried out from its
+ * clean starting state as practice setup and recorded as skipped — never as done.
+ */
 export async function skip() {
   const step = currentStep(); if (!step) return;
   const t = useTutor.getState();
+  const i = t.step;
   if (t.status === 'active') {
-    if (step.done && step.showMe) { useTutor.setState({ busy: true }); try { await step.showMe(makeCtx()); } catch { /* ignore */ } useTutor.setState({ busy: false }); }
+    if (step.done && step.showMe) {
+      if (rt.checkpoints.has(i)) { restoreCheckpoint(i); await enterStep(i, { fresh: false }); }
+      if (useTutor.getState().step !== i) return;
+      const token = rt.token;
+      useTutor.setState({ busy: true });
+      try { await step.showMe(makeCtx()); await settleFrames(); step.done(makeCtx()); } catch { /* ignore */ }
+      if (token !== rt.token) return;
+      useTutor.setState({ busy: false });
+      useApp.getState().toast('info', `“${step.title}” was skipped. It was set up for you so the next steps work.`);
+    }
     record('skipped');
   }
   const lesson = currentLesson()!;
-  if (useTutor.getState().step >= lesson.steps.length - 1) finishLesson(); else enterStep(useTutor.getState().step + 1);
-}
-/** Put the practice project back to how it was when this step began and try again. */
-export function resetStep() {
-  const e = rt.entry; if (!e) return;
-  const s = useApp.getState();
-  s.pick?.onCancel?.();
-  const { camera, ...state } = e;
-  useApp.setState({ ...state, pick: null, pending: null });
-  if (camera) viewportRef.current?.setCamera(camera.position, camera.target);
-  enterStep(useTutor.getState().step, { fresh: false });
+  if (useTutor.getState().step >= lesson.steps.length - 1) finishLesson(); else void enterStep(useTutor.getState().step + 1);
 }
 function finishLesson() {
   const lesson = currentLesson(); if (!lesson) return;
@@ -388,7 +504,7 @@ function finishLesson() {
 /** Leave the tutorial from anywhere. The user's own session comes back exactly as it was. */
 export function exitTutorial() {
   detach();
-  useTutor.setState({ screen: 'none', lessonId: null, status: 'active', note: null, busy: false, help: false });
+  useTutor.setState({ screen: 'none', lessonId: null, status: 'active', note: null, coach: null, demoFailed: false, rewindAsk: null, busy: false, help: false });
   if (isPracticing()) leavePractice();
 }
 export function openBrowser() { detach(); useTutor.setState({ screen: 'browser', help: false }); }

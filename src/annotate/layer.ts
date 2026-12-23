@@ -130,8 +130,11 @@ export class LabelLayer {
           const had = byGeo.get(geoKey(t.geo));
           // the field must be the one the lesson means: another form may reuse the same control id
           const slot = t.choose ? slots.find((sl) => sl.field === t.choose && (!t.as || sl.label === t.as)) : undefined;
-          if (slot && refId && slot.value === refId && had) { if (t.note) had.note = t.note; continue; }
+          if (slot && refId && slot.value === refId && had) { if (t.note) had.note = t.note; had.verdict = 'match'; continue; }
           if (slot && refId && slot.value !== refId) {
+            // the form holds something else for this field: that is a choice, not a correct one — no green check
+            const held = slot.value ? list.find((x) => x.key === `slot:${slot.field}`) : undefined;
+            if (held) { held.accepted = false; held.verdict = 'mismatch'; held.note = `Chosen, but this step asks for ${own ?? 'a different one'}`; }
             // the one the lesson wants next: the field in use, or else the first one still to be chosen
             const isActive = active ? active.field === slot.field : !s.pick && slot === nextSlot;
             if (isActive && !active) banner = `${slot.label}: click the highlighted line in the drawing, or choose it from the list`;
@@ -207,23 +210,25 @@ export class LabelLayer {
 
   private fill(it: Item) {
     const a = it.a, sel = this.selectable(a);
-    const text = [a.role, a.tag ?? '', a.label, a.note ?? '', a.accepted ? 'y' : '', sel ? `s${a.hint ?? ''}` : '', a.n ?? ''].join('|');
+    const text = [a.role, a.tag ?? '', a.label, a.note ?? '', a.accepted ? 'y' : '', a.verdict ?? '', sel ? `s${a.hint ?? ''}` : '', a.n ?? ''].join('|');
     it.g.setAttribute('class', `ann-g role-${a.role}`);
     if (text === it.text) return;
     it.text = text;
     const el = it.el;
-    el.className = `ann-label role-${a.role}${sel ? ' selectable' : ''}${a.accepted ? ' accepted' : ''}`;
+    el.className = `ann-label role-${a.role}${sel ? ' selectable' : ''}${a.accepted ? ' accepted' : ''}${a.verdict === 'mismatch' ? ' rejected' : ''}`;
     el.setAttribute('data-testid', 'ann-label'); el.setAttribute('data-key', a.key); el.setAttribute('data-role', a.role); el.setAttribute('data-geo', geoKey(a.geo));
     el.setAttribute('data-label', a.label);
     if (a.tag) el.setAttribute('data-tag', a.tag); else el.removeAttribute('data-tag');
     if (a.accepted) el.setAttribute('data-accepted', 'true'); else el.removeAttribute('data-accepted');
+    if (a.verdict) el.setAttribute('data-verdict', a.verdict); else el.removeAttribute('data-verdict');
     if (sel) { el.setAttribute('role', 'button'); el.tabIndex = 0; el.setAttribute('aria-label', `${a.tag ? `${a.tag}: ` : ''}${a.label}${a.note ? `, ${a.note}` : ''}. ${a.hint ?? 'Click to choose'}`); }
     else { el.removeAttribute('role'); el.removeAttribute('tabindex'); el.removeAttribute('aria-label'); }
     el.textContent = '';
     const span = (cls: string, t: string) => { const e = document.createElement('span'); e.className = cls; e.textContent = t; return e; };
-    const icon = span('ann-icon', a.n !== undefined ? String(a.n) : a.accepted ? '✓' : ICON[a.role]); icon.setAttribute('aria-hidden', 'true');
+    const icon = span('ann-icon', a.n !== undefined ? String(a.n) : a.verdict === 'mismatch' ? '✗' : a.accepted ? '✓' : ICON[a.role]); icon.setAttribute('aria-hidden', 'true');
     const body = document.createElement('span'); body.className = 'ann-body';
-    if (a.tag) body.appendChild(span('ann-tag', a.accepted ? `${a.tag} ✓` : a.tag));
+    // the check means "this is what the form holds"; in a lesson it also says whether that is the one asked for
+    if (a.tag) body.appendChild(span('ann-tag', a.verdict === 'mismatch' ? `${a.tag} ✗ not this one` : a.accepted ? `${a.tag} ✓ ${a.verdict === 'match' ? 'as the step asks' : 'chosen'}` : a.tag));
     body.appendChild(span('ann-name', a.label));
     if (a.note) body.appendChild(span('ann-note', a.note));
     if (sel) body.appendChild(span('ann-hint', a.hint ?? 'Click to choose'));

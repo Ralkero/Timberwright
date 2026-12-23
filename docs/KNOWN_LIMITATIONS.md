@@ -59,6 +59,15 @@ structure is sound or legal.
 - Trim to boundary records a cut only on boards the boundary crosses. If the boundary later grows to reach other
   boards they are not trimmed automatically. Lesson 8 shows this and has the learner trim again.
 - No bending, kerfing or laminating of curved members. Lesson 8 states this.
+- Repeating an earlier exercise undoes the later steps of that lesson in the practice project (the card asks
+  first). There is no way to redo one early step and keep later work built on it.
+- An abandoned attempt that the learner leaves in the practice layout stays there until Reset Step, Undo or a
+  manual delete. The lesson ignores it and says so; it is not removed automatically.
+- Steps that only ask for a selection, a tab or a camera move are judged on the current state, not on what was made
+  during the step; only steps that create layout lines or patterns use the stricter "made in this step" rule.
+  Lesson 5 (pieces) and the decking board of Lesson 8 accept any piece that matches, wherever it came from.
+- Resuming a lesson part-way after closing the program replays the earlier steps' demonstrations to rebuild the
+  practice project; work done by hand in the earlier sitting is not kept.
 - Metric entry is not taught. Not tested with a screen reader. English only.
 - Progress is kept in the browser's storage for the address the program was opened from; the portable file and
   the installed program keep separate progress. If storage is blocked, progress lasts for the session only.

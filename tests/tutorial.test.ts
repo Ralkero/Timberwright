@@ -4,6 +4,8 @@ import { lessons, registerLessons, summary } from '../src/tutorial/engine';
 import { helpFor, helpIds } from '../src/tutorial/help';
 import { LESSONS } from '../src/tutorial/lessons';
 import { placeCard } from '../src/tutorial/Overlay';
+import { accept, attempts, held, leftovers } from '../src/tutorial/lessons/kit';
+import type { Ctx } from '../src/tutorial/types';
 
 beforeAll(async () => { await initKernel(); registerLessons(LESSONS); });
 
@@ -116,5 +118,43 @@ describe('card placement', () => {
   it('centres an introduction that has no target', () => {
     const p = placeCard(w, h, W, H, null, [], 'center');
     expect(Math.abs(p.x - (W - w) / 2)).toBeLessThan(1); expect(p.side).toBeNull();
+  });
+});
+
+describe('which object an exercise is about', () => {
+  // a stand-in for the engine's view of the project: ids present when the step began, and the lesson memo
+  const ctx = (before: string[], memo: Record<string, unknown> = {}) => ({ memo, isNew: (id: string) => !before.includes(id) }) as unknown as Ctx;
+  const R = (id: string, count: number) => ({ id, name: `Radial lines ${id}`, count });
+
+  it('judges what was made during the step, in any order, and remembers which one was accepted', () => {
+    const c = ctx([]);
+    const wrongThenRight = [R('r4', 8), R('r5', 12)];
+    expect(accept(c, 'k', wrongThenRight, (r) => r.count === 12)?.id).toBe('r5');   // refs(...)[0] used to be judged here
+    expect(c.memo.k).toBe('r5');
+    expect(held(c, 'k', wrongThenRight)?.id).toBe('r5');
+    expect(leftovers(c, 'k', wrongThenRight).map((r) => r.id)).toEqual(['r4']);
+    const c2 = ctx([]);
+    expect(accept(c2, 'k', [R('r4', 12), R('r5', 8)], (r) => r.count === 12)?.id).toBe('r4');
+    expect(attempts(c2, [R('r4', 12), R('r5', 8)]).map((r) => r.id)).toEqual(['r4', 'r5']);
+  });
+  it('is not satisfied by something that was already there when the step began', () => {
+    const c = ctx(['r1']);
+    expect(accept(c, 'k', [R('r1', 12)], (r) => r.count === 12)).toBeUndefined();
+    expect(c.memo.k).toBeUndefined();
+  });
+  it('keeps to the accepted object on later visits, and drops it when it no longer qualifies or is gone', () => {
+    const c = ctx(['r5', 'r6'], { k: 'r5' });
+    expect(accept(c, 'k', [R('r5', 12), R('r6', 12)], (r) => r.count === 12)?.id).toBe('r5');
+    expect(accept(c, 'k', [R('r5', 9), R('r6', 12)], (r) => r.count === 12)).toBeUndefined();   // edited away from the requirement
+    expect(accept(c, 'k', [R('r6', 12)], (r) => r.count === 12)).toBeUndefined();                // undone
+    expect(held(c, 'k', [R('r5', 9)])?.count).toBe(9);                                           // later steps still mean that object
+  });
+  it('no lesson looks an object up by its position in the project any more', async () => {
+    const { readFileSync, readdirSync } = await import('node:fs');
+    const dir = new URL('../src/tutorial/lessons/', import.meta.url);
+    for (const f of readdirSync(dir).filter((n) => /^l\d+\.ts$/.test(n))) {
+      const text = readFileSync(new URL(f, dir), 'utf8');
+      expect(text, f).not.toMatch(/\b(refs|arrays)\(c(, '[a-z]+')?\)\[0\]/);
+    }
   });
 });

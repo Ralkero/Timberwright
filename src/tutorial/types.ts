@@ -43,6 +43,12 @@ export interface Ctx {
   selected: () => Component[];
   /** Notes kept for the length of one lesson (ids of things the learner made, and so on). */
   memo: Record<string, unknown>;
+  /**
+   * Was this layout line, pattern or piece made during the current exercise (it did not exist when the step began)?
+   * Validators use this so that an exercise is judged on what was made FOR it — never on whichever object of that
+   * type happens to come first in the project.
+   */
+  isNew: (id: string) => boolean;
 }
 
 export interface Step {
@@ -62,8 +68,13 @@ export interface Step {
   require?: (c: Ctx) => void;
   /** True once the learner has done it. Absent = informational (Next button). */
   done?: (c: Ctx) => boolean;
-  /** A short correction when the learner has done something else, or null. */
+  /** A short correction when the learner has done something else, or null. Say WHICH requirement failed. */
   wrong?: (c: Ctx) => string | null;
+  /**
+   * A neutral remark about where the learner stands (not an error): "your settings are correct — now click Add",
+   * or, once the step is done, "an earlier attempt is still in the layout". Null for nothing to say.
+   */
+  coach?: (c: Ctx) => string | null;
   /** Extra help offered after several unsuccessful tries. */
   hint?: string;
   /** Carry the step out for the learner. The step is then recorded as "shown", not as done unaided. */
@@ -97,5 +108,7 @@ export interface Lesson {
   limits?: string[];
 }
 
+/** How an exercise was completed: by the learner unaided, by a demonstration, or skipped. No entry = in progress. */
 export type StepResult = 'done' | 'shown' | 'skipped';
+export const RESULT_LABEL: Record<StepResult | 'open', string> = { done: 'Completed independently', shown: 'Completed with demonstration', skipped: 'Skipped', open: 'In progress' };
 export interface LessonProgress { step: number; completed: boolean; results: Record<string, StepResult> }

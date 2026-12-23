@@ -30,6 +30,36 @@ export const selNames = (c: Ctx) => c.selected().map((p) => p.name);
 export const refs = (c: Ctx, type?: Reference['type']) => Object.values(c.project.references).filter((r) => !type || r.type === type);
 export const arrays = (c: Ctx, type?: 'linear' | 'radial') => Object.values(c.project.arrays).filter((a) => !type || a.type === type);
 export const box = (p: Component) => worldAabb(p);
+
+// ── which object an exercise is about ──
+/**
+ * The object an exercise asked for. It is the one accepted earlier under `key` if that still qualifies, or else one
+ * made DURING this step that qualifies. Its id is then remembered under `key` for the rest of the lesson, so later
+ * steps talk about the very object the learner was credited for — not "the first radial lines in the project".
+ * Things that were already there when the step began (and were not accepted for it) can never satisfy it.
+ */
+export function accept<T extends { id: string }>(c: Ctx, key: string, list: T[], ok: (x: T) => boolean): T | undefined {
+  const had = list.find((x) => x.id === c.memo[key]);
+  if (had && ok(had)) return had;
+  const made = list.filter((x) => c.isNew(x.id) && ok(x));
+  const pick = made[made.length - 1]; // several that all qualify are interchangeable; keep the most recent
+  if (pick) c.memo[key] = pick.id;
+  return pick;
+}
+/** The object accepted under `key` earlier in the lesson, whatever has been done to it since. */
+export const held = <T extends { id: string }>(c: Ctx, key: string, list: T[]): T | undefined => list.find((x) => x.id === c.memo[key]);
+/** Everything of this sort made during the current step, oldest first: the learner's attempts at it. */
+export const attempts = <T extends { id: string }>(c: Ctx, list: T[]): T[] => list.filter((x) => c.isNew(x.id));
+/** Attempts made during this step that were not the one accepted: left-overs worth mentioning. */
+export const leftovers = <T extends { id: string; name: string }>(c: Ctx, key: string, list: T[]): T[] => attempts(c, list).filter((x) => x.id !== c.memo[key]);
+export const quote = (names: string[]) => names.map((n) => `“${n}”`).join(' and ');
+/** Name of a layout line by id, as the lists and labels show it. */
+export const refName = (c: Ctx, id: string | undefined | null) => (id && c.project.references[id]?.name) || 'nothing';
+/** Centre a pattern swings around (from its layout reference when it has one). */
+export function arrayCentre(c: Ctx, a: { center?: Vec3; centerRef?: string }): Vec3 | null {
+  if (a.centerRef) { if (!c.project.references[a.centerRef]) return null; const r = resolveRef(c.project, a.centerRef); return r.kind === 'circle' || r.kind === 'polygon' ? r.center : r.kind === 'point' ? r.at : null; }
+  return a.center ?? null;
+}
 /** Geometry check: the piece as actually cut by the solid kernel. */
 export function cut(p: Component): { length: number; volume: number; full: number; ok: boolean } {
   const full = p.stock.shape === 'box' ? p.stock.length * p.stock.width * p.stock.thickness : Math.PI * (p.stock.width / 2) ** 2 * p.stock.length;

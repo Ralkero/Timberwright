@@ -11,6 +11,29 @@ Adds the tutorial, the labels in the drawing (both described below) and an updat
 - The version number now comes from package.json alone.
 - Workflow that attaches the portable file to a published release (written, not yet run). See docs/RELEASING.md.
 
+## Tutorial step fixes (2026-12-23, part of 0.2.0)
+
+- Fixed: in Lesson 8, step 6 (Section lines), a correct set of radial lines was refused when an earlier, wrong set
+  was still in the layout. The lesson judged the first radial lines in the project instead of the ones just made,
+  so the card kept saying "Not quite" although the form and the drawing were right. The same mistake was present in
+  the circle, offset, ring, rim-pattern and decking-row steps of Lesson 8 and in the line, row-pattern and
+  radial-pattern steps of Lesson 7; all are fixed the same way. A correct attempt now counts at once.
+- Corrections name the setting that is wrong and what it should be. A separate remark says when the settings are
+  right and only "Add to layout" is left, and when an earlier attempt is still in the layout.
+- A ✓ on a label in the drawing during a lesson now means the form holds the one the step asks for; a different
+  choice shows ✗. Outside lessons the ✓ reads "chosen".
+- Reset Step is a button on every exercise card (it was under More). It restores the layout, lumber, selection,
+  tool, form values, view and Undo history to how they were before the exercise, and can be repeated.
+- Show Me starts from the step's clean starting state, must pass the step's own check, and then offers Try It
+  Myself, Replay Demonstration and Continue to Next Step. It no longer adds to whatever a failed attempt left.
+- Try Again removes the failed attempt but keeps what was typed. Skip Step sets the step up from a clean start.
+- Going Back to a finished exercise and repeating it now works; if later steps had been reached, the card asks
+  first and explains that they are undone in the practice project.
+- Each exercise shows In progress / Completed independently / Completed with demonstration / Skipped.
+- Fixed: a camera glide still in flight could carry the view away again after a view button or a reset.
+- Fixed: the layout form's preview did not come back after Undo removed the line just added.
+- Details: docs/TUTORIALS.md ("Which object an exercise is about", "Checkpoints, Reset Step and Show Me").
+
 ## Labels in the drawing (2026-12-23, part of 0.2.0)
 
 - Contextual labels in the 3D view: the thing a form field, tool or lesson step refers to is named in the drawing,

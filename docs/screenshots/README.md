@@ -74,3 +74,17 @@ Other tools (ordinary project, no lesson): [crosscut with miter](labels-after/20
 [choosing with no lesson](labels-after/28-free-choice-inner-circle.png),
 [label hovered, field linked](labels-after/29-hover-label-links-field.png),
 [Settings](labels-after/30-settings-label-mode.png).
+
+## Tutorial step fixes (Lesson 8, step 6)
+
+Taken at 1366×768 in software-rendered Chromium.
+
+| What | Picture |
+| --- | --- |
+| Before: correct lines (12, pool circle to ring) refused because an earlier 8-line set was still in the layout | [before](step-fix-0-before-correct-lines-refused.png) |
+| Before: Show Me from that state added a third set and still did not complete | [before](step-fix-0-before-show-me-piles-up.png) |
+| After: the correction names the one wrong setting | [1](step-fix-1-specific-message.png) |
+| After: the form has been corrected; the card says so and what to press | [2](step-fix-2-settings-now-correct.png) |
+| After: the corrected lines are accepted; the left-over attempt is mentioned | [3](step-fix-3-accepted-with-leftover.png) |
+| After: Show Me waits with Try It Myself / Replay Demonstration / Continue to Next Step | [4](step-fix-4-after-show-me.png) |
+| After: repeating an earlier exercise asks first | [5](step-fix-5-repeat-asks-first.png) |

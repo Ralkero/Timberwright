@@ -255,6 +255,7 @@ export class Viewport {
   /** One-click views. In every view the model's −X (pool side of the sample) is on the left where that makes sense. */
   view(preset: ViewPreset, animate = true) {
     void animate;
+    cancelAnimationFrame(this.camAnim);
     const st = useApp.getState();
     if (preset === 'framing') { if (st.displayMode !== 'framing') st.set({ displayMode: 'framing' }); preset = 'overall'; }
     const box = this.visibleBox();
@@ -279,6 +280,7 @@ export class Viewport {
   fit(ids?: string[]) {
     const box = ids && ids.length ? this.boxOf(ids) : this.visibleBox();
     if (box.isEmpty()) return;
+    cancelAnimationFrame(this.camAnim);
     const c = box.getCenter(new THREE.Vector3());
     const radius = Math.max(6, box.getSize(new THREE.Vector3()).length() / 2);
     const dir = this.camera.position.clone().sub(this.controls.target).normalize();
@@ -305,6 +307,7 @@ export class Viewport {
   snapshot(): string { this.renderer.render(this.scene, this.camera); return this.renderer.domElement.toDataURL('image/png'); }
   cameraState() { return { position: this.camera.position.toArray() as Vec3, target: this.controls.target.toArray() as Vec3, ortho: this.camera === this.orthoCam, zoom: this.orthoCam.zoom }; }
   setCamera(position: Vec3, target: Vec3) {
+    cancelAnimationFrame(this.camAnim); // a glide still in flight must not carry the camera off again
     this.controls.target.set(...target); this.camera.position.set(...position); this.camera.lookAt(this.controls.target);
     this.updateOrthoFrustum(); this.controls.update(); this.invalidate();
   }

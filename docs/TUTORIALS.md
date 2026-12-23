@@ -41,9 +41,48 @@ keyboard shortcut, `12'` or `144`, clicking a piece in the view or its name in t
 When a lesson is closed every listener is removed and the overlay is unmounted. A test asserts that the frame
 listener count and the highlight list are both zero afterwards.
 
-"Show Me" calls the step's `showMe`, which operates the real controls (it clicks the real button, types into the
-real box). The step is then recorded as **shown**, never as done; the completion screen and the lesson list report
-"done on your own", "shown" and "skipped" separately. Resetting the step and doing it by hand upgrades it.
+### Which object an exercise is about
+
+A check must never look an object up by its position in the project (`refs(c, 'radial')[0]`). The first radial
+lines in the project may be an abandoned attempt; judging them instead of the ones the learner has just made was
+the cause of the Lesson 8 "Section lines" defect (a correct second attempt was refused for ever). A unit test fails
+if that pattern reappears in a lesson file. Use the helpers in `lessons/kit.ts`:
+
+| Helper | Meaning |
+| --- | --- |
+| `c.isNew(id)` | The object did not exist when this step opened. |
+| `accept(c, key, list, ok)` | The object this exercise asked for: one made during this step that passes `ok` (or the one accepted earlier, if it still passes). Its id is remembered in the lesson memo under `key`. Use it in `done`. |
+| `held(c, key, list)` | The object accepted under `key`, whatever has happened to it since. Later steps use this to mean "your pool circle", "your section lines". |
+| `attempts(c, list)` | Everything of that sort made during this step, oldest first. `wrong` describes the last one. |
+| `leftovers(c, key, list)` | Attempts that were not the accepted one — mentioned by `coach` once the step is done. |
+
+So: something that was already in the project cannot satisfy a new exercise; several attempts in any order are
+fine; a correct one counts the moment it exists; and every later step refers to the accepted object by id.
+
+`wrong(c)` should name the requirement that failed and the value it should have ("its outer circle is Offset
+boundary 2 — it should be Segmented perimeter 3"), not list everything the step wanted. `coach(c)` is for remarks
+that are not errors: "Your settings are correct. Click Add to layout…" (form state is not geometry), or an earlier
+attempt still lying in the layout. A step that finishes with a `coach` remark waits for Next instead of moving on.
+
+### Checkpoints, Reset Step and Show Me
+
+The moment a step opens, the engine keeps a **checkpoint**: the project, undo history, selection, tool, ribbon,
+panels, display settings, lesson memo and (once it has come to rest) the camera. The project and its history are
+immutable, so a checkpoint is a dozen references, not a copy; there is at most one per step and all are dropped
+when the lesson closes.
+
+- **Reset Step** restores the current step's checkpoint and bumps `formEpoch` in the store, which remounts the open
+  tool's form so that its boxes return to their defaults. Later checkpoints are discarded.
+- **Try Again** restores only the project, history and selection, leaving the tool and its typed values.
+- **Show Me** restores the checkpoint, runs `showMe` on the real controls, and then waits for the step's own `done`
+  to pass. If it does not, the card says the demonstration failed and nothing is recorded. It never advances by
+  itself: the card offers Try It Myself (reset), Replay Demonstration (reset and run again) and Continue.
+- **Skip** restores the checkpoint, runs `showMe` as practice setup, records `skipped` and says so.
+- **Back** changes nothing in the project. Repeating an earlier step from there restores its checkpoint, which
+  undoes the later steps in the practice project; the learner is asked first, and the recorded results are kept.
+
+A step is recorded as `done` (completed independently), `shown` (completed with demonstration) or `skipped`; no
+record means in progress. `done` is never downgraded, and doing a shown or skipped step by hand upgrades it.
 
 ## The sandbox
 
