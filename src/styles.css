@@ -289,3 +289,10 @@ td input[type="text"], td select { min-height: 26px; padding: 2px 5px; }
 @media (prefers-reduced-motion: reduce) { .role-requested .ann-stroke { animation: none; } }
 
 .ann-label.ann-compact { max-width: 152px; } .ann-compact .ann-note { display: none; } .ann-compact .ann-tag, .ann-compact .ann-name { white-space: normal; overflow: visible; }
+
+/* update notice: its own row directly under the top bar, so it never covers a tool button */
+.top-rows { min-width: 0; }
+.update-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; background: #fff8e1; color: #201400; border-bottom: 2px solid #b26a00; padding: 6px 12px; font-size: 14px; line-height: 1.35; }
+.update-bar .btn.small { min-height: 34px; text-decoration: none; display: inline-flex; align-items: center; }
+.update-bar .update-link { color: #0b4f8a; }
+.update-status { font-size: 12.5px; color: var(--muted, #555); align-self: center; max-width: 230px; }

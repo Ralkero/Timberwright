@@ -1,8 +1,17 @@
 # Changelog
 
-## Unreleased — labels in the drawing (2026-12-23)
+## 0.2.0 — 2026-12-23
 
-Not released. Awaiting review.
+Adds the tutorial, the labels in the drawing (both described below) and an update check.
+
+- Update check: when the computer is online, Timberwright asks GitHub's public releases address whether a newer
+  version has been published and, if so, shows a notice with a download. One request, at most once an hour;
+  nothing about the user or their drawings is sent; silent when offline or refused. Settings → Updates switches it
+  off and has "Check now". The file cannot replace itself — the new one is downloaded and swapped in by hand.
+- The version number now comes from package.json alone.
+- Workflow that attaches the portable file to a published release (written, not yet run). See docs/RELEASING.md.
+
+## Labels in the drawing (2026-12-23, part of 0.2.0)
 
 - Contextual labels in the 3D view: the thing a form field, tool or lesson step refers to is named in the drawing,
   with a leader line to the exact circle, line, point, end or board. Names match the form's own lists.
@@ -18,9 +27,7 @@ Not released. Awaiting review.
 - No change to construction geometry, the project file format or the examples. No new measuring abilities.
 - Details: docs/VIEWPORT_LABELS.md.
 
-## Unreleased — interactive tutorial (2026-12-23)
-
-Not released. Awaiting review of the implementation and test results.
+## Interactive tutorial (2026-12-23, part of 0.2.0)
 
 - Built-in tutorial that runs over the real application: welcome window on first launch, lesson list, ten lessons,
   progress remembered on this computer. Help menu in the top bar: start, resume, replay, browse, reset, exit.

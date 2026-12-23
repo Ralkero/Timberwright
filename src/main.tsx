@@ -13,6 +13,7 @@ import { autosaveNow, readAutosave, startAutosave } from './state/files';
 import { useApp } from './state/store';
 import { App } from './ui/App';
 import { openWelcome, useTutor } from './tutorial';
+import { startUpdateCheck, useUpdate } from './update/update';
 import './styles.css';
 
 const webgl = webgl2Available() && !new URLSearchParams(location.search).has('plan');
@@ -35,6 +36,8 @@ void readAutosave().then((rec) => {
   else if (!fresh && !useTutor.getState().introDismissed) openWelcome();
 });
 startAutosave();
+// Automated tests open the page with ?fresh and must stay off the network unless they ask for the check (?update).
+{ const q = new URLSearchParams(location.search); if (!q.has('fresh') || q.has('update')) startUpdateCheck(q.has('update') ? 0 : 4000); }
 
 // Hooks for the automated tests and the benchmark script. They expose only what the interface itself uses.
-(window as unknown as Record<string, unknown>).__timberwright = { useApp, useTutor, useLabels, labelLayerRef, viewportRef, autosaveNow, execute, evaluate, toWorld, serializeProject, parseProject, buildInventory, runChecks };
+(window as unknown as Record<string, unknown>).__timberwright = { useApp, useTutor, useLabels, useUpdate, labelLayerRef, viewportRef, autosaveNow, execute, evaluate, toWorld, serializeProject, parseProject, buildInventory, runChecks };

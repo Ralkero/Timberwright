@@ -234,6 +234,22 @@ computer shuts down, it offers the copy back next time. Still — save often, an
 
 **Undo** (Ctrl+Z) steps back through anything, as far as you like in the current sitting.
 
+## 12a. Updates
+
+When the computer is online, Timberwright asks once whether a newer version has been published. If there is one,
+a notice appears under the top bar:
+
+1. Click **Download version …**. The new file goes to your **Downloads** folder.
+2. Save your work and close Timberwright.
+3. Delete the old Timberwright file and put the new one in its place (same folder, same name if you can).
+4. Open the new one.
+
+**Not now** hides the notice until the next version. *Settings → Updates* has **Check now**, shows which version
+you have, and **Tell me about new versions** switches the check off. Timberwright cannot swap the file for you.
+
+Only the question "what is the latest version?" is sent, to GitHub. Nothing about you or your drawings leaves the
+computer. Without the internet everything works as before and nothing is shown.
+
 ## 13. Keys
 
 | Key | |

@@ -89,6 +89,17 @@ structure is sound or legal.
 - Tested with mouse and keyboard in Chromium only. Touch and screen readers were not tested; labels have button
   roles and text, but no claim is made about screen-reader usability.
 
+## Updates
+
+- Timberwright cannot update itself. It can only tell the user a newer file exists and offer it as a download;
+  swapping the file is done by hand.
+- The check needs the repository to be public and GitHub to be reachable. Behind a firewall that blocks
+  api.github.com it silently finds nothing.
+- Copies built before 0.2.0 have no check.
+- The release workflow that attaches the file has never been run.
+- The check was exercised against the live GitHub address once from a headless browser on Linux (file:// page,
+  answer "this is the latest"). The "newer version" path is tested only with a supplied answer.
+
 ## Files
 
 - Opened as a plain file (portable copy), Save downloads to the Downloads folder each time rather than writing back

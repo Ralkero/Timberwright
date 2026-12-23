@@ -7,6 +7,8 @@ add a post, a beam, a joist; cut it to length; miter it, notch it, trim it to a 
 circle. Every piece keeps its real dimensions and the list of cuts made to it.
 
 It runs on an ordinary laptop, offline. It does not need a graphics card, an account or an internet connection.
+If the computer happens to be online it asks GitHub once whether a newer version exists (Settings → Updates
+switches that off); nothing else ever uses the network. Publishing a version: [docs/RELEASING.md](docs/RELEASING.md).
 
 > **Timberwright is a planning and drawing aid.** It does not check strength, spans, footings, connections, guards,
 > pool barriers or building-code compliance, and nothing it shows is a certified measurement. The included deck drawing

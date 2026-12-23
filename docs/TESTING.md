@@ -5,7 +5,7 @@ rendering). Nothing has been run on Windows.
 
 ## Unit tests — `npm test`
 
-6 files, **150 tests, all passing**.
+7 files, **157 tests, all passing**.
 
 | File | Covers |
 | --- | --- |
@@ -17,7 +17,7 @@ rendering). Nothing has been run on Windows.
 
 ## Browser tests — `npm run test:e2e`
 
-Playwright, 1366×768, real clicks and typing against the production build. **49 tests, all passing** (14 application, 19 tutorial, 16 viewport labels). About 9 minutes.
+Playwright, 1366×768, real clicks and typing against the production build. **54 tests, all passing** (14 application, 19 tutorial, 16 viewport labels, 5 update notice). About 9 minutes.
 
 | Demonstration | Test |
 | --- | --- |
@@ -83,6 +83,14 @@ regenerated geometry, placement rules, and a check that the engine's source name
 Not covered: lessons 4 and 7 point labels have no dedicated assertion beyond the every-lesson sweep; rotate,
 fit-between (outside lesson 8), radial pattern (outside lesson 8), notch, drill, rip and split labels are exercised
 by the screenshot script but have no assertions; touch and screen readers.
+
+### Update notice — `e2e/update.spec.ts`
+
+GitHub's answer is supplied by the test. Newer release announced, download link confined to the project's release
+pages, "Not now" remembered, once-an-hour limit, "Check now", what-to-do text after starting the download, nothing
+shown for same / older / pre-release / file-less releases, silence when blocked or refused, switch-off remembered.
+Every other browser test opens the page with `?fresh`, which leaves the automatic check off, so the offline tests
+still assert zero network requests.
 
 ## Benchmark — `npm run bench`
 

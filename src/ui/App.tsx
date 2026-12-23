@@ -16,6 +16,7 @@ import { RightPanel } from './RightPanel';
 import { ViewportHost } from './ViewportHost';
 import { LengthInput, Select, Toggle, useFmt } from './inputs';
 
+import { UpdateNotice, UpdateSettings } from '../update/UpdateNotice';
 declare const __APP_VERSION__: string;
 
 const okToDiscard = () => useApp.getState().practice || !isDirty(useApp.getState()) || window.confirm('This project has changes that are not saved. Continue and lose them?');
@@ -142,6 +143,7 @@ function SettingsRibbon({ onDialog }: { onDialog: (d: string) => void }) {
       <Select id="set-graphics" value={st.graphics} onChange={(graphics) => st.set({ graphics })} options={[['performance', 'Performance'], ['balanced', 'Balanced'], ['high', 'High quality']] as const} />
       <Act id="open-diagnostics" onClick={() => st.set({ bottomTab: 'diagnostics' })}>Performance panel</Act>
     </Grp>
+    <Grp label="Updates"><UpdateSettings /></Grp>
     <Grp label="Shop">
       <Act id="open-lumber" onClick={() => onDialog('lumber')}>Lumber sizes…</Act>
       <Act id="reset-workspace" onClick={() => { st.set({ leftOpen: true, rightOpen: true, bottomTab: 'none', displayMode: 'shaded', ortho: false, isolate: null, ribbon: 'Build', section: { enabled: false, axis: 0, offset: 0, flip: false } }); st.setTool('select'); viewportRef.current?.view('overall'); }}>Reset workspace</Act>
@@ -285,6 +287,7 @@ export function App({ webgl }: { webgl: boolean }) {
   const canUndo = st.history.past.length > 0, canRedo = st.history.future.length > 0;
   return (
     <div className="app" onClick={() => menu && setMenu(false)}>
+      <div className="top-rows">
       <header className="topbar" data-testid="topbar">
         <span className="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 22 L16 8 L27 22" fill="none" stroke="#e08a2e" strokeWidth="4" /><path d="M9 25h14" stroke="#e9e2d0" strokeWidth="3" /></svg>Timberwright</span>
         <button type="button" className="tb" data-testid="file-new" onClick={() => { if (okToDiscard()) { newProject(); viewportRef.current?.view('overall'); } }}>New</button>
@@ -312,6 +315,8 @@ export function App({ webgl }: { webgl: boolean }) {
         {st.practice && <span className="practice-chip" data-testid="practice-chip" title="This is a disposable practice project. Your own project is set aside and comes back when you leave the tutorial.">Tutorial Practice</span>}
         <span className="title" data-testid="title">{st.fileName ?? st.project.name}{isDirty(st) ? ' •' : ''}</span>
       </header>
+      <UpdateNotice />
+      </div>
       <Ribbon onDialog={setDialog} />
       <div className="work">
         <LeftPanel />
