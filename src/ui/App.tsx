@@ -1,4 +1,6 @@
-import { HelpMenu, TutorialRoot, tip } from '../tutorial';
+import { HelpMenu, TutorialRoot, tip, useTutor } from '../tutorial';
+import { ASSIST_LEVELS, AssistBar, AssistRoot, attempt, blocker, useAssist, useBlocker, whyProps, worldOf, type Guidance, type OpId } from '../assist';
+import { TOOL_TITLE } from './tools';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { LUMBER_SIZES, lookupLumber } from '../core/lumber/library';
 import { buildInventory, inventoryCsv } from '../core/report/inventory';
@@ -40,9 +42,20 @@ function Rb({ tool, children, title, id }: { tool: ToolId; children: ReactNode; 
   return <button type="button" className="rb" title={title ?? tip(id ?? `tool-${tool}`)} data-testid={id ?? `tool-${tool}`} aria-pressed={cur === tool} onClick={() => { setTool(cur === tool ? 'select' : tool); useApp.getState().set({ rightOpen: true }); }}>{children}</button>;
 }
 const Grp = ({ label, children }: { label: string; children: ReactNode }) => <div className="grp"><span className="grp-label">{label}</span>{children}</div>;
-function Act({ children, onClick, disabled, title, id, danger, pressed }: { children: ReactNode; onClick: () => void; disabled?: boolean; title?: string; id?: string; danger?: boolean; pressed?: boolean }) {
-  return <button type="button" className={`rb${danger ? ' danger' : ''}`} title={title ?? tip(id)} data-testid={id} disabled={disabled} aria-pressed={pressed} onClick={onClick}>{children}</button>;
+/**
+ * A ribbon action. With `op`, its availability and its reason both come from the shared requirements table; `why`
+ * gives a reason of its own. An unavailable action stays reachable and explains itself when it is pressed.
+ */
+function Act({ children, onClick, op, why, title, id, danger, pressed }: { children: ReactNode; onClick: () => void; op?: OpId | null; why?: Guidance | null; title?: string; id?: string; danger?: boolean; pressed?: boolean }) {
+  const g = useBlocker(op ?? null) ?? why ?? null;
+  return <button type="button" className={`rb${danger ? ' danger' : ''}`} title={g ? undefined : title ?? tip(id)} data-testid={id} aria-pressed={pressed} {...whyProps(g)} onClick={() => { if (g) attempt(g, 'bar', op ?? undefined); else onClick(); }}>{children}</button>;
 }
+const nothing = (id: string, title: string, text: string): Guidance => ({ id, severity: 'block', title, text, fixes: [] });
+const NO_UNDO = nothing('undo:none', 'There is nothing to undo.', 'Nothing has been changed since this project was opened.');
+const NO_REDO = nothing('redo:none', 'There is nothing to redo.', 'Redo puts back a change you have just undone.');
+const NO_PINS = nothing('pins:none', 'There are no pinned measurements.', 'Measure a distance and press “Pin this measurement” to keep one on the drawing.');
+/** The keyboard's way into the same check the buttons use. */
+function tryOp(op: OpId, go: () => void) { const g = blocker(op, worldOf(useApp.getState())); if (g) attempt(g, 'bar', op); else go(); }
 
 const VIEWS: [ViewPreset, string][] = [['overall', 'Overall'], ['overhead', 'Overhead'], ['front', 'Front'], ['rear', 'Rear'], ['left', 'Left'], ['right', 'Right'], ['underneath', 'Underneath'], ['isometric', 'Isometric'], ['framing', 'Framing']];
 const MODES: [DisplayMode, string, string][] = [['shaded', 'Shaded', 'Solid colours by material'], ['edges', 'Edges', 'Line drawing'], ['framing', 'Framing', 'Hides decking and railings to show the frame'], ['xray', 'X-ray', 'See through everything'], ['kinds', 'By type', 'Colour posts, beams, joists… differently'], ['verification', 'By status', 'Colour by how sure each size is']];
@@ -54,9 +67,10 @@ function Ribbon({ onDialog }: { onDialog: (d: string) => void }) {
   const dispatch = useApp((s) => s.dispatch);
   const set = useApp((s) => s.set);
   const st = useApp();
-  const none = sel.length === 0;
   const vp = () => viewportRef.current;
   const first = sel[0] ? p.components[sel[0]] : undefined;
+  // the group to take apart: the first selected piece that is in one
+  const grouped = sel.map((id) => p.components[id]?.assemblyId).find((x) => x && p.assemblies[x]);
   switch (tab) {
     case 'Build': return (<div className="ribbon" data-testid="ribbon-build">
       <Grp label="Frame"><Rb tool="add-post">Post</Rb><Rb tool="add-beam">Beam</Rb><Rb tool="add-joist">Joist</Rb><Rb tool="add-rim">Rim joist</Rb><Rb tool="add-blocking">Blocking</Rb><Rb tool="add-footing">Footing</Rb></Grp>
@@ -72,13 +86,13 @@ function Ribbon({ onDialog }: { onDialog: (d: string) => void }) {
       <Grp label="Place"><Rb tool="select">Select</Rb><Rb tool="move">Move</Rb><Rb tool="rotate">Rotate</Rb><Rb tool="duplicate">Duplicate</Rb><Rb tool="align">Align / space</Rb><Rb tool="between">Fit between</Rb></Grp>
       <Grp label="Repeat"><Rb tool="linear-array">Row pattern</Rb><Rb tool="radial-array">Radial pattern</Rb></Grp>
       <Grp label="Organise">
-        <Act id="act-group" disabled={none} onClick={() => { const name = window.prompt('Name for this assembly', 'Assembly'); if (name) dispatch({ type: 'group', ids: sel, name }, 'Group'); }}>Group</Act>
-        <Act id="act-ungroup" disabled={!first?.assemblyId} onClick={() => first?.assemblyId && dispatch({ type: 'ungroup', assemblyId: first.assemblyId }, 'Ungroup')}>Ungroup</Act>
-        <Act id="act-lock" disabled={none} onClick={() => dispatch({ type: 'setLocked', ids: sel, locked: !first?.locked }, first?.locked ? 'Unlock' : 'Lock')}>{first?.locked ? 'Unlock' : 'Lock'}</Act>
-        <Act id="act-hide" disabled={none} onClick={() => dispatch({ type: 'setHidden', ids: sel, hidden: true }, 'Hide')}>Hide</Act>
-        <Act id="act-isolate" disabled={none && !st.isolate} pressed={!!st.isolate?.ids} onClick={() => set({ isolate: st.isolate ? null : { ids: sel } })}>{st.isolate ? 'Show all again' : 'Isolate'}</Act>
+        <Act id="act-group" op="act-group" onClick={() => { const name = window.prompt('Name for this assembly', 'Assembly'); if (name) dispatch({ type: 'group', ids: sel, name }, 'Group'); }}>Group</Act>
+        <Act id="act-ungroup" op="act-ungroup" title={grouped ? `Takes “${p.assemblies[grouped]!.name}” apart. The pieces stay where they are.` : undefined} onClick={() => grouped && dispatch({ type: 'ungroup', assemblyId: grouped }, 'Ungroup')}>Ungroup</Act>
+        <Act id="act-lock" op="act-lock" onClick={() => dispatch({ type: 'setLocked', ids: sel, locked: !first?.locked }, first?.locked ? 'Unlock' : 'Lock')}>{first?.locked ? 'Unlock' : 'Lock'}</Act>
+        <Act id="act-hide" op="act-hide" onClick={() => dispatch({ type: 'setHidden', ids: sel, hidden: true }, 'Hide')}>Hide</Act>
+        <Act id="act-isolate" op={st.isolate ? null : 'act-isolate'} pressed={!!st.isolate?.ids} onClick={() => set({ isolate: st.isolate ? null : { ids: sel } })}>{st.isolate ? 'Show all again' : 'Isolate'}</Act>
         <Act id="act-unhide" onClick={() => { const ids = Object.values(p.components).filter((c) => c.hidden).map((c) => c.id); if (ids.length) dispatch({ type: 'setHidden', ids, hidden: false }, 'Unhide all'); set({ isolate: null }); }}>Unhide all</Act>
-        <Act id="act-delete" danger disabled={none} onClick={() => dispatch({ type: 'delete', ids: sel }, 'Delete')}>Delete</Act>
+        <Act id="act-delete" danger op="act-delete" onClick={() => dispatch({ type: 'delete', ids: sel }, 'Delete')}>Delete</Act>
       </Grp>
     </div>);
     case 'Cut': return (<div className="ribbon" data-testid="ribbon-cut">
@@ -87,7 +101,7 @@ function Ribbon({ onDialog }: { onDialog: (d: string) => void }) {
       <Grp label="Fit"><Rb tool="cut-ref" title="Cut boards where a layout line or plane crosses them">Cut to line</Rb><Rb tool="cut-boundary" title="Trim many boards to a circle or outline at once">Trim to boundary</Rb></Grp>
     </div>);
     case 'Measure': return (<div className="ribbon" data-testid="ribbon-measure">
-      <Grp label="Tape"><Rb tool="measure">Distance</Rb><Rb tool="measure-angle">Angle</Rb><Act disabled={!p.pinned.length} onClick={() => { for (const m of p.pinned) dispatch({ type: 'unpinMeasure', id: m.id }, 'Clear pinned'); }}>Clear pinned</Act></Grp>
+      <Grp label="Tape"><Rb tool="measure">Distance</Rb><Rb tool="measure-angle">Angle</Rb><Act id="clear-pinned" why={p.pinned.length ? null : NO_PINS} onClick={() => { for (const m of p.pinned) dispatch({ type: 'unpinMeasure', id: m.id }, 'Clear pinned'); }}>Clear pinned</Act></Grp>
       <Grp label="Look"><Rb tool="section">Section cut</Rb></Grp>
       <Grp label="Records"><Act id="open-register" onClick={() => set({ bottomTab: 'register' })}>Measurement register</Act><Act id="open-checks" onClick={() => set({ bottomTab: 'checks' })}>Check the model</Act><Act id="open-inventory" onClick={() => set({ bottomTab: 'inventory' })}>Materials list</Act></Grp>
     </div>);
@@ -96,8 +110,8 @@ function Ribbon({ onDialog }: { onDialog: (d: string) => void }) {
       <Grp label="Camera">
         <Act id="view-ortho" pressed={st.ortho} title="Parallel view: no perspective, true to scale" onClick={() => set({ ortho: !st.ortho })}>{st.ortho ? 'Parallel' : 'Perspective'}</Act>
         <Act id="view-fit" onClick={() => vp()?.fit()}>Fit all</Act>
-        <Act id="view-focus" disabled={none} onClick={() => vp()?.fit(sel)}>Zoom to selection</Act>
-        <Act disabled={none} title="Turn the view around the selected piece" onClick={() => vp()?.orbitAround(sel)}>Orbit selection</Act>
+        <Act id="view-focus" op="view-focus" onClick={() => vp()?.fit(sel)}>Zoom to selection</Act>
+        <Act id="view-orbit" op="view-orbit" title="Turn the view around the selected piece" onClick={() => vp()?.orbitAround(sel)}>Orbit selection</Act>
         <Act id="view-reset" onClick={() => { set({ ortho: false, displayMode: 'shaded', isolate: null }); vp()?.view('overall'); }}>Reset</Act>
       </Grp>
       <Grp label="Show as">{MODES.map(([m, l, t]) => <Act key={m} id={`mode-${m}`} title={t} pressed={st.displayMode === m} onClick={() => set({ displayMode: m })}>{l}</Act>)}</Grp>
@@ -125,6 +139,7 @@ function SettingsRibbon({ onDialog }: { onDialog: (d: string) => void }) {
   const dispatch = useApp((s) => s.dispatch);
   const upd = (patch: Partial<typeof p.settings>) => dispatch({ type: 'updateSettings', patch }, 'Settings');
   const labelMode = useLabels((l) => l.mode);
+  const assist = useAssist((a) => a.level);
   return (<div className="ribbon" data-testid="ribbon-settings">
     <Grp label="Sizes">
       <label>Show to nearest</label>
@@ -136,8 +151,11 @@ function SettingsRibbon({ onDialog }: { onDialog: (d: string) => void }) {
       <div style={{ width: 90 }}><LengthInput id="set-grid-spacing" value={p.settings.gridSpacing} min={1e-6} onCommit={(gridSpacing) => upd({ gridSpacing })} /></div>
       <Toggle id="set-snap" on={st.snapping} onChange={(snapping) => st.set({ snapping })} title="Snap to corners, edges, centres and layout lines. Hold Shift to switch it off for one click.">Snapping</Toggle>
     </Grp>
-    <Grp label="Labels in the drawing">
+    <Grp label="Guide">
+      <label htmlFor="set-labels">Labels</label>
       <span title="Automatic: name labels appear for whatever the open tool, form or lesson is asking about. Tutorial only: only during a lesson. Selected objects: only what is selected. Off: none."><Select id="set-labels" value={labelMode} onChange={(m) => useLabels.getState().setMode(m)} options={LABEL_MODES} /></span>
+      <label htmlFor="set-assist">Help</label>
+      <span title="Guided: explains what is missing and offers buttons to put it right, with extra notes. Standard: explains and offers buttons only when something cannot go ahead. Minimal: a short reason only. Lessons always explain."><Select id="set-assist" value={assist} onChange={(l) => useAssist.getState().setLevel(l)} options={ASSIST_LEVELS} /></span>
     </Grp>
     <Grp label="Graphics">
       <Select id="set-graphics" value={st.graphics} onChange={(graphics) => st.set({ graphics })} options={[['performance', 'Performance'], ['balanced', 'Balanced'], ['high', 'High quality']] as const} />
@@ -245,10 +263,13 @@ function StatusBar() {
   );
 }
 
+const undoIt = () => { const s = useApp.getState(); if (s.history.past.length) s.undo(); else attempt(NO_UNDO, 'bar'); };
+const redoIt = () => { const s = useApp.getState(); if (s.history.future.length) s.redo(); else attempt(NO_REDO, 'bar'); };
 const TABS = ['Build', 'Layout', 'Modify', 'Cut', 'Measure', 'View', 'Export', 'Settings'];
 
 export function App({ webgl }: { webgl: boolean }) {
   const st = useApp();
+  const inLesson = useTutor((t) => t.screen === 'lesson');
   const [menu, setMenu] = useState(false);
   const [dialog, setDialog] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -264,19 +285,19 @@ export function App({ webgl }: { webgl: boolean }) {
       if (mod && k === 's') { e.preventDefault(); void saveProject(e.shiftKey); return; }
       if (mod && k === 'o') { e.preventDefault(); open(); return; }
       if (typing) return;
-      if (mod && k === 'z') { e.preventDefault(); if (e.shiftKey) s.redo(); else s.undo(); return; }
-      if (mod && k === 'y') { e.preventDefault(); s.redo(); return; }
+      if (mod && k === 'z') { e.preventDefault(); if (e.shiftKey) redoIt(); else undoIt(); return; }
+      if (mod && k === 'y') { e.preventDefault(); redoIt(); return; }
       if (mod && k === 'a') { e.preventDefault(); s.select(Object.keys(s.project.components)); return; }
-      if (mod && k === 'd') { e.preventDefault(); if (s.selection.length) s.setTool('duplicate'); return; }
+      if (mod && k === 'd') { e.preventDefault(); tryOp('duplicate', () => { s.setTool('duplicate'); s.set({ rightOpen: true }); }); return; }
       if (mod) return;
       if (e.key === 'Escape') { if (s.pick) { s.pick.onCancel?.(); s.requestPick(null); } else if (s.tool !== 'select') s.setTool('select'); else { s.select([]); s.selectRef(null); } return; }
-      if ((e.key === 'Delete' || e.key === 'Backspace') && s.selection.length) { e.preventDefault(); s.dispatch({ type: 'delete', ids: s.selection }, 'Delete'); return; }
+      if (e.key === 'Delete' || (e.key === 'Backspace' && s.selection.length)) { e.preventDefault(); tryOp('act-delete', () => s.dispatch({ type: 'delete', ids: s.selection }, 'Delete')); return; }
       if (k === 'f') { viewportRef.current?.fit(s.selection.length ? s.selection : undefined); return; }
       if (k === 'l') { const l = useLabels.getState(); if (l.mode === 'off') l.setMode('auto'); else l.setHidden(!l.hidden); return; }
-      if (k === 'm') { s.setTool('move'); return; }
-      if (k === 'r') { s.setTool('rotate'); return; }
-      if (k === 't') { s.setTool('measure'); return; }
-      if (k === 'h' && s.selection.length) { s.dispatch({ type: 'setHidden', ids: s.selection, hidden: true }, 'Hide'); return; }
+      if (k === 'm') { s.setTool('move'); s.set({ rightOpen: true }); return; }
+      if (k === 'r') { s.setTool('rotate'); s.set({ rightOpen: true }); return; }
+      if (k === 't') { s.setTool('measure'); s.set({ rightOpen: true }); return; }
+      if (k === 'h') { tryOp('act-hide', () => s.dispatch({ type: 'setHidden', ids: s.selection, hidden: true }, 'Hide')); return; }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -294,8 +315,8 @@ export function App({ webgl }: { webgl: boolean }) {
         <button type="button" className="tb" data-testid="file-open" onClick={open}>Open</button>
         <button type="button" className="tb" data-testid="file-save" title="Save (Ctrl+S)" onClick={() => void saveProject(false)}>Save</button>
         <span className="sep" />
-        <button type="button" className="tb" data-testid="undo" title="Undo (Ctrl+Z)" disabled={!canUndo} onClick={st.undo}>↶ Undo</button>
-        <button type="button" className="tb" data-testid="redo" title="Redo (Ctrl+Y)" disabled={!canRedo} onClick={st.redo}>↷ Redo</button>
+        <button type="button" className="tb" data-testid="undo" title={canUndo ? 'Undo (Ctrl+Z)' : undefined} {...whyProps(canUndo ? null : NO_UNDO)} onClick={undoIt}>↶ Undo</button>
+        <button type="button" className="tb" data-testid="redo" title={canRedo ? 'Redo (Ctrl+Y)' : undefined} {...whyProps(canRedo ? null : NO_REDO)} onClick={redoIt}>↷ Redo</button>
         <span className="sep" />
         <div role="tablist" style={{ display: 'flex', alignSelf: 'flex-end' }}>
           {TABS.map((t) => <button key={t} type="button" role="tab" className="tab" data-testid={`tab-${t.toLowerCase()}`} aria-selected={st.ribbon === t} onClick={() => st.set({ ribbon: t })}>{t}</button>)}
@@ -320,7 +341,7 @@ export function App({ webgl }: { webgl: boolean }) {
       <Ribbon onDialog={setDialog} />
       <div className="work">
         <LeftPanel />
-        <div className="center"><ViewportHost webgl={webgl} /></div>
+        <div className="center"><ViewportHost webgl={webgl} /><AssistBar inLesson={inLesson} toolName={st.tool === 'select' ? null : TOOL_TITLE[st.tool] ?? null} /></div>
         <RightPanel />
       </div>
       <Bottom />
@@ -331,6 +352,7 @@ export function App({ webgl }: { webgl: boolean }) {
       }} />
       <Dialogs dialog={dialog} onClose={() => setDialog(null)} />
       <TutorialRoot />
+      <AssistRoot />
       <div className="toasts" aria-live="polite">{st.toasts.map((t) => <div key={t.id} className={`toast ${t.kind}`} data-testid="toast"><span style={{ flex: 1 }}>{t.text}</span><button type="button" aria-label="Dismiss" onClick={() => st.dismissToast(t.id)}>×</button></div>)}</div>
     </div>
   );

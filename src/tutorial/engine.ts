@@ -12,6 +12,9 @@ import { useApp, type AppState } from '../state/store';
 import { enterPractice, isPracticing, leavePractice } from './sandbox';
 import { registry } from '../annotate/store';
 import { labelLayerRef } from '../annotate/layer';
+import { clearSpot, spotPieces } from '../assist/store';
+import type { Guidance } from '../assist/types';
+import { piecesOf, recovery } from './needs';
 import { shapeOf } from '../annotate/geometry';
 import type { StepLabel } from '../annotate/types';
 import type { Project } from '../core/model/types';
@@ -37,6 +40,8 @@ export interface TutorState {
   /** Short correction shown when the learner did something else. */
   note: string | null;
   tries: number;
+  /** Something the exercise relies on is no longer in place, and how to put it back. Never affects completion. */
+  assist: Guidance | null;
   /** A neutral remark about the learner's progress in this step (not an error). */
   coach: string | null;
   /** A demonstration is running or has run for this step. */
@@ -57,7 +62,7 @@ export interface TutorState {
 }
 const saved = load();
 export const useTutor = create<TutorState>(() => ({
-  screen: 'none', lessonId: null, step: 0, status: 'active', result: null, note: null, coach: null, tries: 0, assisted: false, demoFailed: false, rewindAsk: null, busy: false, help: false,
+  screen: 'none', lessonId: null, step: 0, status: 'active', result: null, note: null, coach: null, assist: null, tries: 0, assisted: false, demoFailed: false, rewindAsk: null, busy: false, help: false,
   progress: saved.progress, introDismissed: saved.introDismissed, last: saved.last,
 }));
 const persist = () => { const s = useTutor.getState(); save({ progress: s.progress, introDismissed: s.introDismissed, last: s.last }); };
@@ -74,7 +79,7 @@ export const reducedMotion = () => typeof matchMedia === 'function' && matchMedi
 // ───────────────────────── run-time (not reactive) ─────────────────────────
 type Entry = Pick<AppState, 'history' | 'project' | 'selection' | 'selectedRef' | 'tool' | 'ribbon' | 'displayMode' | 'isolate' | 'bottomTab' | 'leftOpen' | 'rightOpen' | 'ortho' | 'section' | 'pending'> & { camera: Ctx['base']['camera'] };
 /** The practice session exactly as it stood before an exercise began. Project data is immutable, so this is a handful of references, not a copy. */
-type Checkpoint = Entry & { memo: Record<string, unknown> };
+type Checkpoint = Entry & { memo: Record<string, unknown>; aim?: string[] };
 const rt = {
   base: null as Ctx['base'] | null,
   /** One checkpoint per step reached in this sitting of the lesson. */
@@ -88,7 +93,7 @@ const rt = {
   typed: new Map<string, string>(),
   memo: {} as Record<string, unknown>,
   unsub: [] as (() => void)[],
-  raf: 0, advance: 0, settle: 0, labelSig: '', reframe: 0,
+  raf: 0, advance: 0, settle: 0, labelSig: '', framed: '', reframe: 0,
   token: 0,
 };
 const norm = (a: Vec3): Vec3 => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
@@ -130,11 +135,18 @@ function captureBase() {
   rt.base = { project: app.project, selection: app.selection, camera, past: app.history.past.length, future: app.history.future.length, tool: app.tool, ribbon: app.ribbon, ...(camera ? { zoom0: camera.zoom } : {}) } as Ctx['base'];
   rt.clicked.clear(); rt.typed.clear();
 }
+/** The pieces a step points at, as they are when it opens. */
+function piecesAt(index: number): string[] { const s = currentLesson()?.steps[index]; return s ? piecesOf(s, makeCtx()) : []; }
+/** For tests: what the recovery check says at this instant, even while a demonstration is running. */
+export function recoveryNow(): Guidance | null {
+  const s = currentStep(), cp = rt.checkpoints.get(useTutor.getState().step), c = makeCtx();
+  return s?.done && cp && useTutor.getState().status === 'active' && !s.done(c) ? recovery(s, c, cp) : null;
+}
 /** Remember how things stand before the exercise. A checkpoint that already exists is kept: it is still the state before this step. */
 function captureCheckpoint(index: number): boolean {
   if (rt.checkpoints.has(index)) return false;
   const s = useApp.getState();
-  rt.checkpoints.set(index, { memo: { ...rt.memo }, history: s.history, project: s.project, selection: s.selection, selectedRef: s.selectedRef, tool: s.tool, ribbon: s.ribbon, displayMode: s.displayMode, isolate: s.isolate, bottomTab: s.bottomTab, leftOpen: s.leftOpen, rightOpen: s.rightOpen, ortho: s.ortho, section: s.section, pending: s.pending, camera: viewportRef.current?.cameraState() ?? null });
+  rt.checkpoints.set(index, { aim: piecesAt(index), memo: { ...rt.memo }, history: s.history, project: s.project, selection: s.selection, selectedRef: s.selectedRef, tool: s.tool, ribbon: s.ribbon, displayMode: s.displayMode, isolate: s.isolate, bottomTab: s.bottomTab, leftOpen: s.leftOpen, rightOpen: s.rightOpen, ortho: s.ortho, section: s.section, pending: s.pending, camera: viewportRef.current?.cameraState() ?? null });
   return true;
 }
 /** Put the practice session back to a checkpoint: project, layout, undo history, selection, tool, forms, view. Later checkpoints no longer apply. */
@@ -163,15 +175,18 @@ function guideIds(step: Step | null, c: Ctx): string[] {
 
 /** Hand the step's labels to the label layer (only when they have changed). */
 function stepLabels(step: Step, c: Ctx): StepLabel[] { try { return step.labels?.(c) ?? []; } catch { return []; } }
+const listSig = (l: StepLabel[]) => (l.length ? JSON.stringify(l) : '');
 function publishLabels(step: Step | null, c: Ctx) {
   const list = step ? stepLabels(step, c) : [];
-  const sig = list.length ? JSON.stringify(list) : '';
+  const mute = !!useTutor.getState().assist?.pieces?.length;
+  const sig = list.length || mute ? JSON.stringify(list) + mute : '';
   if (sig === rt.labelSig) return;
   const later = rt.labelSig !== '' || !!rt.base;
   rt.labelSig = sig;
-  registry.setTutorial(list.length ? { labels: list, dimOthers: true } : null);
+  registry.setTutorial(list.length || mute ? { labels: list, dimOthers: list.length > 0, mute } : null);
   // something new was labelled part-way through the step (a circle just added): make sure it can be seen
-  if (later && step?.frame && list.length) reframeSoon(step);
+  if (later && !mute && step?.frame && list.length && listSig(list) !== rt.framed) reframeSoon(step);
+  rt.framed = listSig(list);
 }
 function reframeSoon(step: Step) {
   const token = rt.token;
@@ -211,7 +226,14 @@ function evaluate() {
   const step = currentStep();
   if (!step) return;
   const c = makeCtx();
-  viewportRef.current?.setGuide(guideIds(step, c));
+  // is what the exercise relies on still there? (kept apart from the check that completes it)
+  const cp = rt.checkpoints.get(t.step);
+  let assist: Guidance | null = null;
+  if (rt.base && cp && step.done && !t.busy && t.status === 'active') { try { assist = step.done(c) ? null : recovery(step, c, cp); } catch { assist = null; } }
+  if (!sameGuidance(assist, t.assist)) { useTutor.setState({ assist }); if (!assist) clearSpot(); }
+  // what has to be selected again is outlined at once; otherwise the step's own pieces are
+  const lost = assist?.pieces?.length ? assist.pieces : spotPieces();
+  viewportRef.current?.setGuide(lost.length ? lost : guideIds(step, c));
   publishLabels(step, c);
   if (!step.done || !rt.base || t.busy) return;
   if (t.status !== 'active') { const coach = remark(step, c); if (coach !== t.coach) useTutor.setState({ coach }); return; }
@@ -225,6 +247,7 @@ function evaluate() {
   const coach = note ? null : remark(step, c);
   if (note !== t.note || coach !== t.coach) useTutor.setState({ note, coach, tries: note && note !== t.note ? t.tries + 1 : t.tries });
 }
+const sameGuidance = (a: Guidance | null, b: Guidance | null) => a === b || (!!a && !!b && a.id === b.id && a.title === b.title && a.text === b.text && JSON.stringify(a.fixes) === JSON.stringify(b.fixes) && (a.pieces ?? []).join() === (b.pieces ?? []).join());
 function remark(step: Step, c: Ctx): string | null { try { return step.coach?.(c) ?? null; } catch { return null; } }
 export function schedule() {
   if (rt.raf) return;
@@ -241,7 +264,7 @@ function record(result: StepResult) {
   persist();
 }
 function complete(result: StepResult, live: boolean) {
-  useTutor.setState({ status: 'done', result, note: null, demoFailed: false });
+  useTutor.setState({ status: 'done', result, note: null, assist: null, demoFailed: false }); clearSpot();
   record(result);
   clearTimeout(rt.advance);
   // A step the learner did moves on by itself; a demonstration waits for Next so it can be read (or tried again).
@@ -279,7 +302,7 @@ function detach() {
   cancelAnimationFrame(rt.raf); rt.raf = 0;
   clearTimeout(rt.advance); clearTimeout(rt.settle);
   rt.base = null; rt.start = null; rt.checkpoints.clear(); rt.furthest = 0; rt.settled?.(); rt.settled = null; rt.clicked.clear(); rt.typed.clear();
-  viewportRef.current?.setGuide([]);
+  clearSpot(); viewportRef.current?.setGuide([]);
   rt.labelSig = ''; registry.setTutorial(null);
 }
 
@@ -306,12 +329,13 @@ function enterStepNow(index: number, opts: { fresh?: boolean }) {
   const i = Math.max(0, Math.min(lesson.steps.length - 1, index));
   const step = lesson.steps[i]!;
   rt.token++;
+  clearSpot();
   clearTimeout(rt.advance); clearTimeout(rt.settle);
   rt.base = null;
   const t = useTutor.getState();
   const prev = t.progress[lesson.id] ?? { step: 0, completed: false, results: {} };
   rt.furthest = Math.max(rt.furthest, i);
-  useTutor.setState({ step: i, status: 'active', result: null, note: null, coach: null, tries: 0, assisted: false, demoFailed: false, rewindAsk: null, busy: false, last: lesson.id, progress: { ...t.progress, [lesson.id]: { ...prev, step: i } } });
+  useTutor.setState({ step: i, status: 'active', result: null, note: null, coach: null, assist: null, tries: 0, assisted: false, demoFailed: false, rewindAsk: null, busy: false, last: lesson.id, progress: { ...t.progress, [lesson.id]: { ...prev, step: i } } });
   persist();
   try { step.require?.(makeCtx()); } catch { /* a missing target is reported by the overlay */ }
   if (opts.fresh !== false) { try { step.enter?.(makeCtx()); } catch { /* ignore */ } }
@@ -372,7 +396,7 @@ const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()
 export async function startLesson(id: string, fromStep = 0): Promise<void> {
   const lesson = lessonById(id); if (!lesson) return;
   detach();
-  useTutor.setState({ screen: 'lesson', lessonId: id, step: 0, status: 'active', result: null, note: null, coach: null, tries: 0, assisted: false, demoFailed: false, rewindAsk: null, busy: true, help: false });
+  useTutor.setState({ screen: 'lesson', lessonId: id, step: 0, status: 'active', result: null, note: null, coach: null, assist: null, tries: 0, assisted: false, demoFailed: false, rewindAsk: null, busy: true, help: false });
   await enterPractice();
   useApp.getState().set({ status: `Preparing practice project for lesson ${lesson.number}…` });
   await nextFrame();
@@ -439,7 +463,7 @@ export function tryAgain() {
   rt.memo = { ...cp.memo };
   rt.start = cp.project;
   captureBase();
-  useTutor.setState({ note: null, coach: null, demoFailed: false, assisted: false });
+  useTutor.setState({ note: null, coach: null, assist: null, demoFailed: false, assisted: false });
   schedule();
 }
 /**
@@ -454,7 +478,7 @@ export async function showMe(confirmed = false): Promise<void> {
   if (rt.checkpoints.has(i)) { restoreCheckpoint(i); await enterStep(i, { fresh: false }); }
   const token = rt.token;
   if (useTutor.getState().step !== i || useTutor.getState().screen !== 'lesson') return;
-  useTutor.setState({ assisted: true, busy: true, note: null, coach: null, demoFailed: false });
+  useTutor.setState({ assisted: true, busy: true, note: null, coach: null, assist: null, demoFailed: false }); clearSpot();
   try { await step.showMe(makeCtx()); } catch { /* reported below: the check will not pass */ }
   if (token !== rt.token) return;
   useTutor.setState({ busy: false });
@@ -504,7 +528,7 @@ function finishLesson() {
 /** Leave the tutorial from anywhere. The user's own session comes back exactly as it was. */
 export function exitTutorial() {
   detach();
-  useTutor.setState({ screen: 'none', lessonId: null, status: 'active', note: null, coach: null, demoFailed: false, rewindAsk: null, busy: false, help: false });
+  useTutor.setState({ screen: 'none', lessonId: null, status: 'active', note: null, coach: null, assist: null, demoFailed: false, rewindAsk: null, busy: false, help: false });
   if (isPracticing()) leavePractice();
 }
 export function openBrowser() { detach(); useTutor.setState({ screen: 'browser', help: false }); }

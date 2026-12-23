@@ -773,9 +773,8 @@ export class Viewport {
       if (s.pick) { this.pickAtClient(ev.clientX, ev.clientY, ev.shiftKey); return; }
       // a labelled layout line that a form is asking for takes the click (see src/annotate)
       if (this.labelClick?.(ev)) return;
+      if (this.selectAt(ev)) return;
       const ray = this.rayAt(ev);
-      const hit = pickComponent(ray, this.entries);
-      if (hit) { s.select([hit.id], ev.shiftKey || ev.ctrlKey || ev.metaKey); return; }
       // layout geometry can be selected by clicking near it
       const refSnap = referenceSnaps(this.refData, ray).filter((c) => c.refId).map((c) => ({ c, sp: this.toScreen(c.point) }));
       const rect = el.getBoundingClientRect();
@@ -786,6 +785,12 @@ export class Viewport {
     el.addEventListener('dblclick', (ev) => { const hit = pickComponent(this.rayAt(ev), this.entries); if (hit) this.fit([hit.id]); });
     el.addEventListener('pointerleave', () => { if (this.hoverId) { this.hoverId = null; this.outline([], this.hoverLines); this.invalidate(); } });
     el.addEventListener('contextmenu', (ev) => ev.preventDefault());
+  }
+  /** Select the piece at this place, exactly as a click in the drawing does. False if there is none there. */
+  selectAt(ev: { clientX: number; clientY: number; shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }): boolean {
+    const hit = pickComponent(this.rayAt(ev), this.entries); if (!hit) return false;
+    useApp.getState().select([hit.id], ev.shiftKey || ev.ctrlKey || ev.metaKey);
+    return true;
   }
   /** Answer the current "click a point" request with whatever snaps at this place — the one path every pick takes. */
   pickAtClient(clientX: number, clientY: number, shiftKey = false): boolean {

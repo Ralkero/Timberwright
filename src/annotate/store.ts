@@ -18,7 +18,7 @@ export const useLabels = create<{ mode: LabelMode; hidden: boolean; setMode: (m:
   setHidden: (hidden) => set({ hidden }),
 }));
 
-export interface TutorialLabels { labels: StepLabel[]; dimOthers: boolean }
+export interface TutorialLabels { labels: StepLabel[]; dimOthers: boolean; /** Leave out the open tool's own names. */ mute?: boolean }
 const annots = new Map<string, Annot[]>();
 const slots = new Map<string, Slot[]>();
 let tutorial: TutorialLabels | null = null;
@@ -34,7 +34,8 @@ export const registry = {
   setAnnots(source: string, list: Annot[] | null) { if (list && list.length) annots.set(source, list); else if (!annots.delete(source)) return; changed(); },
   setSlots(source: string, list: Slot[] | null) { if (list && list.length) slots.set(source, list); else if (!slots.delete(source)) return; changed(); },
   setTutorial(t: TutorialLabels | null) { if (!t && !tutorial) return; tutorial = t; changed(); },
-  annots: () => [...annots.values()].flat(),
+  /** Everything registered, or one source's. */
+  annots: (only?: string) => (only ? annots.get(only) ?? [] : [...annots.values()].flat()),
   slots: () => [...slots.values()].flat(),
   tutorial: () => tutorial,
   empty: () => annots.size === 0 && slots.size === 0 && !tutorial,

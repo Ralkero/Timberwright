@@ -90,10 +90,10 @@ export const selectTool = (c: Ctx) => { if (c.app.tool !== 'select' || c.app.pic
 
 // ── demonstrations: operate the real controls ──
 export const tick = () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
-export async function press(id: string): Promise<boolean> { const e = el(id); if (!e || (e as HTMLButtonElement).disabled) return false; e.click(); await tick(); return true; }
+export async function press(id: string): Promise<boolean> { const e = el(id); if (!e || (e as HTMLButtonElement).disabled || e.getAttribute('aria-disabled') === 'true') return false; e.click(); await tick(); return true; }
 /** Type into a real box and press Enter, as a person would. */
 export async function typeIn(id: string, text: string): Promise<boolean> {
-  const i = el(id) as HTMLInputElement | null; if (!i) return false;
+  const i = el(id) as HTMLInputElement | null; if (!i || i.readOnly) return false;
   i.focus({ preventScroll: true });
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(i, text);
   i.dispatchEvent(new Event('input', { bubbles: true }));
@@ -103,7 +103,7 @@ export async function typeIn(id: string, text: string): Promise<boolean> {
   return true;
 }
 export async function choose(id: string, value: string): Promise<boolean> {
-  const s = el(id) as HTMLSelectElement | null; if (!s) return false;
+  const s = el(id) as HTMLSelectElement | null; if (!s || s.getAttribute('aria-disabled') === 'true') return false;
   Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(s, value);
   s.dispatchEvent(new Event('change', { bubbles: true }));
   await tick();

@@ -1,5 +1,5 @@
 import { useAnnots } from '../annotate';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { qToHPR, toWorld, v, type Vec3 } from '../core/math';
 import { describeOp } from '../core/geometry/machining';
 import { evaluate, kernelReady } from '../core/geometry/solid';
@@ -9,6 +9,7 @@ import { arrayCount } from '../core/commands/regen';
 import { LUMBER_SIZES, MATERIALS } from '../core/lumber/library';
 import { KIND_LABEL, VERIFICATION_LABEL, type ArrayDef, type Component, type ComponentKind, type MachiningOp, type Reference, type Verification } from '../core/model/types';
 import { useApp } from '../state/store';
+import { Notice, blocker, listNames, notDrawn, onScreen, patternCopy, useAssist, useWorld, whyProps, type Guidance } from '../assist';
 import { viewportRef } from '../render/viewport';
 import { AngleInput, CountInput, Field, LengthInput, Select, TextInput, Toggle, VecInput, useFmt } from './inputs';
 import { REF_TYPE_LABEL, RefFields, ToolPanel } from './tools';
@@ -45,6 +46,7 @@ function Details() {
 
 function ProjectInfo() {
   const p = useApp((s) => s.project);
+  const held = useAssist((a) => a.last), last = held.length && held.every((id) => p.components[id]) ? held : null;
   const dispatch = useApp((s) => s.dispatch);
   const fmt = useFmt();
   return (
@@ -58,6 +60,7 @@ function ProjectInfo() {
         <div><span>Patterns</span><span>{Object.keys(p.arrays).length}</span></div>
         <div><span>Register entries</span><span>{Object.keys(p.measurements).length}</span></div>
       </div>
+      {last && <div className="row"><button type="button" className="btn small" data-testid="reselect" onClick={() => useApp.getState().select(last)}>Select {last.length === 1 ? `“${p.components[last[0]!]!.name}”` : `the same ${last.length} pieces`} again</button></div>}
       <p className="hint">Nothing is selected. Click a piece in the view to see and change its sizes, position and cuts. Hold Shift to select more than one.</p>
       {p.pinned.length > 0 && <>
         <h3>Pinned measurements</h3>
@@ -65,6 +68,30 @@ function ProjectInfo() {
       </>}
     </>
   );
+}
+
+/** Is the selected piece somewhere the camera is not looking? Asked when it is selected and when the view comes to rest. */
+function useOffScreen(id: string): boolean {
+  const [off, setOff] = useState(false);
+  useEffect(() => {
+    let t = 0;
+    const look = () => { clearTimeout(t); t = window.setTimeout(() => setOff(!!viewportRef.current?.isDrawn(id) && !onScreen([id])), 220); };
+    look();
+    const stop = viewportRef.current?.onFrame(look);
+    return () => { clearTimeout(t); stop?.(); };
+  }, [id]);
+  return off;
+}
+/** What the user should know about the selected piece before trying to change it: locked, out of sight, a pattern copy. */
+function PieceNotes({ c }: { c: Component }) {
+  const w = useWorld(), off = useOffScreen(c.id), tool = useApp((s) => s.tool);
+  const locked = blocker('props', w), unseen = notDrawn(w, [c.id]);
+  const list: Guidance[] = [];
+  if (locked && tool === 'select') list.push(locked);
+  if (unseen && tool === 'select') list.push({ ...unseen, severity: 'warn' });
+  if (!unseen && off) list.push({ id: 'seen:offscreen', severity: 'info', title: 'This piece is outside the current view.', text: 'It is selected, but the drawing is looking somewhere else.', fixes: [{ do: 'focus', ids: [c.id], label: 'Zoom to it' }, { do: 'fitAll', label: 'Fit all' }] });
+  const copy = tool === 'select' && !locked ? patternCopy(w, c.id) : null; if (copy) list.push(copy);
+  return <>{list.slice(0, 2).map((g) => <Notice key={g.id} g={g} id="piece-note" compact />)}</>;
 }
 
 function One({ c }: { c: Component }) {
@@ -82,7 +109,7 @@ function One({ c }: { c: Component }) {
   const drives = Object.values(p.arrays).filter((a) => a.sourceIds.includes(c.id));
   const bound = Object.values(p.measurements).filter((m) => m.bindings.some((x) => x.target === 'component' && x.id === c.id));
   const round = c.stock.shape !== 'box';
-  const dis = !!c.locked;
+  const why = c.locked ? `“${c.name}” is locked. Unlock it to change this.` : null;
   // point at the dimension a field controls while that field is hovered or has the keyboard focus
   useAnnots(() => {
     const L = c.stock.length, w = c.stock.width, t = c.stock.thickness;
@@ -98,26 +125,27 @@ function One({ c }: { c: Component }) {
   return (
     <>
       <h3>{KIND_LABEL[c.kind]}{c.locked && <span className="tag">Locked</span>}{c.generatedBy && <span className="tag blue">Pattern copy</span>}{c.manualOverride && <span className="tag warn">Hand-edited</span>}</h3>
+      <PieceNotes c={c} />
       {c.conflict && <p className="prelim" data-testid="conflict-note"><b>Needs attention:</b> {c.conflict}</p>}
-      <Field label="Name"><TextInput id="prop-name" value={c.name} onCommit={(name) => upd({ name })} /></Field>
-      <Field label="Type"><Select value={c.kind} disabled={dis} onChange={(kind: ComponentKind) => upd({ kind })} options={Object.entries(KIND_LABEL) as [ComponentKind, string][]} /></Field>
-      <Field label="Lumber size"><Select id="prop-nominal" value={c.nominal ?? ''} disabled={dis || round} onChange={(nominal) => upd({ nominal }, 'Change size')} options={[['', 'Custom'] as const, ...LUMBER_SIZES.map((s) => [s.nominal, s.nominal.replace('x', ' × ')] as const), ...(c.nominal && !LUMBER_SIZES.some((s) => s.nominal === c.nominal) ? [[c.nominal, c.nominal] as const] : [])]} /></Field>
-      <Field label="Stock length"><LengthInput id="prop-length" value={c.stock.length} min={1e-6} disabled={dis} onCommit={(length) => stock({ length })} /></Field>
-      <Field label={round ? 'Diameter' : 'Width (actual)'}><LengthInput id="prop-width" value={c.stock.width} min={1e-6} disabled={dis} onCommit={(width) => stock(round ? { width, thickness: width } : { width })} /></Field>
-      {!round && <Field label="Thickness (actual)"><LengthInput id="prop-thickness" value={c.stock.thickness} min={1e-6} disabled={dis} onCommit={(thickness) => stock({ thickness })} /></Field>}
-      {c.stock.shape === 'tube' && <Field label="Wall"><LengthInput value={c.stock.wall ?? 0.125} min={1e-6} disabled={dis} onCommit={(wall) => stock({ wall })} /></Field>}
+      <Field label="Name"><TextInput id="prop-name" why={why} value={c.name} onCommit={(name) => upd({ name })} /></Field>
+      <Field label="Type"><Select id="prop-kind" value={c.kind} why={why} onChange={(kind: ComponentKind) => upd({ kind })} options={Object.entries(KIND_LABEL) as [ComponentKind, string][]} /></Field>
+      <Field label="Lumber size"><Select id="prop-nominal" value={c.nominal ?? ''} why={why ?? (round ? 'Lumber sizes are for square-edged stock. Change the diameter of a round piece instead.' : null)} onChange={(nominal) => upd({ nominal }, 'Change size')} options={[['', 'Custom'] as const, ...LUMBER_SIZES.map((s) => [s.nominal, s.nominal.replace('x', ' × ')] as const), ...(c.nominal && !LUMBER_SIZES.some((s) => s.nominal === c.nominal) ? [[c.nominal, c.nominal] as const] : [])]} /></Field>
+      <Field label="Stock length"><LengthInput id="prop-length" value={c.stock.length} min={1e-6} why={why} onCommit={(length) => stock({ length })} /></Field>
+      <Field label={round ? 'Diameter' : 'Width (actual)'}><LengthInput id="prop-width" value={c.stock.width} min={1e-6} why={why} onCommit={(width) => stock(round ? { width, thickness: width } : { width })} /></Field>
+      {!round && <Field label="Thickness (actual)"><LengthInput id="prop-thickness" value={c.stock.thickness} min={1e-6} why={why} onCommit={(thickness) => stock({ thickness })} /></Field>}
+      {c.stock.shape === 'tube' && <Field label="Wall"><LengthInput value={c.stock.wall ?? 0.125} min={1e-6} why={why} onCommit={(wall) => stock({ wall })} /></Field>}
       <div className="readout">
         <div><span>Finished length (after cuts)</span><b data-testid="prop-finished">{fmt(solid && solid.mesh ? solid.max[0] - solid.min[0] : b.max[0] - b.min[0])}</b></div>
         {c.nominal && <div><span>Nominal / actual</span><span>{c.nominal.replace('x', '×')} = {fmt(c.stock.thickness)} × {fmt(c.stock.width)}</span></div>}
         {solid && <div><span>Volume</span><span>{(solid.volume / 1728).toFixed(3)} cu ft</span></div>}
       </div>
-      {solid && solid.errors.length > 0 && <p className="prelim"><b>Cut problem:</b> {solid.errors.join(' ')}</p>}
+      {solid && solid.errors.length > 0 && <p className="prelim"><b>Cut problem:</b> {solid.errors.map((e) => e.message).join(' ')}</p>}
 
       <h3>Position</h3>
-      <Field label="Start corner" wide><label>Start corner — left/right, front/back, height</label><VecInput idPrefix="prop-pos" value={c.placement.position} onCommit={(position) => dispatch({ type: 'setPlacement', id: c.id, position }, 'Move')} /></Field>
-      <Field label="Turned (plan)"><AngleInput id="prop-heading" value={hpr.heading} disabled={dis} onCommit={(x) => setHpr('heading', x)} /></Field>
-      <Field label="Sloped"><AngleInput value={hpr.pitch} disabled={dis} onCommit={(x) => setHpr('pitch', x)} title="-90° stands the piece upright" /></Field>
-      <Field label="Rolled"><AngleInput value={hpr.roll} disabled={dis} onCommit={(x) => setHpr('roll', x)} title="90° stands a board on edge" /></Field>
+      <Field label="Start corner" wide><label>Start corner — left/right, front/back, height</label><VecInput idPrefix="prop-pos" why={why} value={c.placement.position} onCommit={(position) => dispatch({ type: 'setPlacement', id: c.id, position }, 'Move')} /></Field>
+      <Field label="Turned (plan)"><AngleInput id="prop-heading" value={hpr.heading} why={why} onCommit={(x) => setHpr('heading', x)} /></Field>
+      <Field label="Sloped"><AngleInput id="prop-pitch" value={hpr.pitch} why={why} onCommit={(x) => setHpr('pitch', x)} title="-90° stands the piece upright" /></Field>
+      <Field label="Rolled"><AngleInput id="prop-roll" value={hpr.roll} why={why} onCommit={(x) => setHpr('roll', x)} title="90° stands a board on edge" /></Field>
       <div className="row">
         <Toggle id="prop-lock" on={!!c.locked} onChange={(locked) => dispatch({ type: 'setLocked', ids: [c.id], locked }, locked ? 'Lock' : 'Unlock')}>{c.locked ? 'Locked' : 'Lock'}</Toggle>
         <Toggle on={!!c.hidden} onChange={(hidden) => dispatch({ type: 'setHidden', ids: [c.id], hidden }, 'Hide')}>{c.hidden ? 'Hidden' : 'Hide'}</Toggle>
@@ -140,12 +168,12 @@ function One({ c }: { c: Component }) {
       {c.ops.some((o) => 'ref' in o && o.ref) && <p className="hint">One or more cuts follow layout lines and update when those lines change.</p>}
 
       <h3>Record</h3>
-      <Field label="Material"><Select value={c.material} onChange={(material) => upd({ material })} options={[...MATERIALS.map((m) => [m.id, m.name] as const), ...(MATERIALS.some((m) => m.id === c.material) ? [] : [[c.material, c.material] as const])]} /></Field>
-      <Field label="Layer"><Select value={c.layer} onChange={(layer) => upd({ layer })} options={p.layers.map((l) => [l.id, l.name] as const)} /></Field>
-      <Field label="Status"><Select id="prop-verification" value={c.verification} onChange={(verification) => upd({ verification })} options={VER} /></Field>
-      <Field label="Source"><TextInput value={c.source ?? ''} placeholder="where this size came from" onCommit={(source) => upd({ source })} /></Field>
-      <Field label="Notes" wide><label>Notes</label><textarea rows={3} defaultValue={c.notes ?? ''} key={c.rev} onBlur={(e) => e.target.value !== (c.notes ?? '') && upd({ notes: e.target.value })} onKeyDown={(e) => e.stopPropagation()} /></Field>
-      <div className="row"><Toggle on={!!c.allowIntersect} onChange={(allowIntersect) => upd({ allowIntersect })} title="Stops Checks from reporting this piece passing through others">Meant to pass through other pieces</Toggle></div>
+      <Field label="Material"><Select why={why} value={c.material} onChange={(material) => upd({ material })} options={[...MATERIALS.map((m) => [m.id, m.name] as const), ...(MATERIALS.some((m) => m.id === c.material) ? [] : [[c.material, c.material] as const])]} /></Field>
+      <Field label="Layer"><Select why={why} value={c.layer} onChange={(layer) => upd({ layer })} options={p.layers.map((l) => [l.id, l.name] as const)} /></Field>
+      <Field label="Status"><Select id="prop-verification" why={why} value={c.verification} onChange={(verification) => upd({ verification })} options={VER} /></Field>
+      <Field label="Source"><TextInput why={why} value={c.source ?? ''} placeholder="where this size came from" onCommit={(source) => upd({ source })} /></Field>
+      <Field label="Notes" wide><label>Notes</label><textarea rows={3} readOnly={!!why} {...whyProps(why)} defaultValue={c.notes ?? ''} key={c.rev} onBlur={(e) => e.target.value !== (c.notes ?? '') && upd({ notes: e.target.value })} onKeyDown={(e) => e.stopPropagation()} /></Field>
+      <div className="row"><Toggle why={why} on={!!c.allowIntersect} onChange={(allowIntersect) => upd({ allowIntersect })} title="Stops Checks from reporting this piece passing through others">Meant to pass through other pieces</Toggle></div>
     </>
   );
 }
@@ -154,29 +182,30 @@ function OpRow({ c, op, i }: { c: Component; op: MachiningOp; i: number }) {
   const dispatch = useApp((s) => s.dispatch);
   const fmt = useFmt();
   const upd = (patch: Record<string, unknown>) => dispatch({ type: 'updateOp', id: c.id, opId: op.id, patch }, 'Edit cut');
+  const why = c.locked ? `“${c.name}” is locked. Unlock it to change its cuts.` : null;
   return (
     <div className="readout" data-testid={`op-${i}`} style={{ opacity: op.enabled ? 1 : 0.55 }}>
       <div><span>{i + 1}. {describeOp(op, fmt)}</span></div>
       {op.type === 'crosscut' && <>
-        <Field label="Cut at"><LengthInput id={`op-${i}-at`} value={op.at} onCommit={(at) => upd({ at })} /></Field>
-        <Field label="Miter"><AngleInput value={op.miter} limit={89.9} onCommit={(miter) => upd({ miter })} /></Field>
-        <Field label="Bevel"><AngleInput value={op.bevel} limit={89.9} onCommit={(bevel) => upd({ bevel })} /></Field>
+        <Field label="Cut at"><LengthInput id={`op-${i}-at`} why={why} value={op.at} onCommit={(at) => upd({ at })} /></Field>
+        <Field label="Miter"><AngleInput why={why} value={op.miter} limit={89.9} onCommit={(miter) => upd({ miter })} /></Field>
+        <Field label="Bevel"><AngleInput why={why} value={op.bevel} limit={89.9} onCommit={(bevel) => upd({ bevel })} /></Field>
       </>}
-      {op.type === 'rip' && <Field label="Keep"><LengthInput value={op.keep} min={1e-6} onCommit={(keep) => upd({ keep })} /></Field>}
+      {op.type === 'rip' && <Field label="Keep"><LengthInput why={why} value={op.keep} min={1e-6} onCommit={(keep) => upd({ keep })} /></Field>}
       {op.type === 'notch' && <>
-        <Field label="Starts at"><LengthInput value={op.at} onCommit={(at) => upd({ at })} /></Field>
-        <Field label="Length"><LengthInput value={op.length} min={1e-6} onCommit={(length) => upd({ length })} /></Field>
-        <Field label="Depth"><LengthInput value={op.depth} min={1e-6} onCommit={(depth) => upd({ depth })} /></Field>
+        <Field label="Starts at"><LengthInput why={why} value={op.at} onCommit={(at) => upd({ at })} /></Field>
+        <Field label="Length"><LengthInput why={why} value={op.length} min={1e-6} onCommit={(length) => upd({ length })} /></Field>
+        <Field label="Depth"><LengthInput why={why} value={op.depth} min={1e-6} onCommit={(depth) => upd({ depth })} /></Field>
       </>}
       {op.type === 'hole' && <>
-        <Field label="From start"><LengthInput value={op.at} onCommit={(at) => upd({ at })} /></Field>
-        <Field label="Diameter"><LengthInput value={op.diameter} min={1e-6} onCommit={(diameter) => upd({ diameter })} /></Field>
+        <Field label="From start"><LengthInput why={why} value={op.at} onCommit={(at) => upd({ at })} /></Field>
+        <Field label="Diameter"><LengthInput why={why} value={op.diameter} min={1e-6} onCommit={(diameter) => upd({ diameter })} /></Field>
       </>}
       <div className="row">
-        <Toggle id={`op-${i}-enabled`} on={op.enabled} onChange={(enabled) => upd({ enabled })}>{op.enabled ? 'In use' : 'Switched off'}</Toggle>
-        <button type="button" className="btn small" title="Earlier" disabled={i === 0} onClick={() => dispatch({ type: 'moveOp', id: c.id, opId: op.id, direction: -1 }, 'Reorder cut')}>↑</button>
-        <button type="button" className="btn small" title="Later" disabled={i === c.ops.length - 1} onClick={() => dispatch({ type: 'moveOp', id: c.id, opId: op.id, direction: 1 }, 'Reorder cut')}>↓</button>
-        <button type="button" className="btn small" data-testid={`op-${i}-remove`} onClick={() => dispatch({ type: 'removeOp', id: c.id, opId: op.id }, 'Remove cut')}>Remove</button>
+        <Toggle id={`op-${i}-enabled`} why={why} on={op.enabled} onChange={(enabled) => upd({ enabled })}>{op.enabled ? 'In use' : 'Switched off'}</Toggle>
+        <button type="button" className="btn small" title="Do this cut earlier" aria-label="Do this cut earlier" {...whyProps(why ?? (i === 0 ? 'This is already the first cut.' : null))} onClick={() => i > 0 && !why && dispatch({ type: 'moveOp', id: c.id, opId: op.id, direction: -1 }, 'Reorder cut')}>↑</button>
+        <button type="button" className="btn small" title="Do this cut later" aria-label="Do this cut later" {...whyProps(why ?? (i === c.ops.length - 1 ? 'This is already the last cut.' : null))} onClick={() => i < c.ops.length - 1 && !why && dispatch({ type: 'moveOp', id: c.id, opId: op.id, direction: 1 }, 'Reorder cut')}>↓</button>
+        <button type="button" className="btn small" data-testid={`op-${i}-remove`} {...whyProps(why)} onClick={() => !why && dispatch({ type: 'removeOp', id: c.id, opId: op.id }, 'Remove cut')}>Remove</button>
       </div>
     </div>
   );
@@ -188,15 +217,19 @@ function Many({ comps }: { comps: Component[] }) {
   const fmt = useFmt();
   const ids = comps.map((c) => c.id);
   const same = <K extends keyof Component>(k: K) => (comps.every((c) => c[k] === comps[0]![k]) ? comps[0]![k] : undefined);
+  const locked = comps.filter((c) => c.locked).map((c) => c.id), free = ids.filter((id) => !locked.includes(id));
+  const why = locked.length ? `${locked.length === 1 ? 'One of these pieces is' : `${locked.length} of these pieces are`} locked. Unlock ${locked.length === 1 ? 'it' : 'them'} or leave ${locked.length === 1 ? 'it' : 'them'} out first.` : null;
+  const tool = useApp((s) => s.tool);
   const total = comps.reduce((s, c) => s + c.stock.length, 0);
   return (
     <>
       <h3>{comps.length} pieces selected</h3>
+      {locked.length > 0 && tool === 'select' && <Notice compact id="piece-note" g={{ id: 'props:locked', severity: 'block', title: `${listNames(p, locked)} ${locked.length === 1 ? 'is' : 'are'} locked.`, text: 'Pieces are changed together or not at all.', fixes: [{ do: 'unlock', ids: locked, label: locked.length === 1 ? 'Unlock it' : 'Unlock them' }, ...(free.length ? [{ do: 'select' as const, ids: free, label: locked.length === 1 ? 'Leave it out' : 'Leave them out' }] : [])] }} />}
       <div className="readout"><div><span>Total stock length</span><b>{fmt(total)}</b></div></div>
-      <Field label="Layer"><Select value={(same('layer') as string | undefined) ?? ''} onChange={(layer) => layer && dispatch({ type: 'updateComponent', ids, patch: { layer } }, 'Change layer')} options={[['', '(mixed)'] as const, ...p.layers.map((l) => [l.id, l.name] as const)]} /></Field>
-      <Field label="Material"><Select value={(same('material') as string | undefined) ?? ''} onChange={(material) => material && dispatch({ type: 'updateComponent', ids, patch: { material } }, 'Change material')} options={[['', '(mixed)'] as const, ...MATERIALS.map((m) => [m.id, m.name] as const)]} /></Field>
-      <Field label="Lumber size"><Select id="multi-nominal" value={(same('nominal') as string | undefined) ?? ''} onChange={(nominal) => nominal && dispatch({ type: 'updateComponent', ids, patch: { nominal } }, 'Change size')} options={[['', '(mixed / custom)'] as const, ...LUMBER_SIZES.map((s) => [s.nominal, s.nominal.replace('x', ' × ')] as const)]} /></Field>
-      <Field label="Status"><Select value={(same('verification') as Verification | undefined) ?? ('' as Verification)} onChange={(verification) => verification && dispatch({ type: 'updateComponent', ids, patch: { verification } }, 'Change status')} options={[['' as Verification, '(mixed)'] as const, ...VER]} /></Field>
+      <Field label="Layer"><Select why={why} value={(same('layer') as string | undefined) ?? ''} onChange={(layer) => layer && dispatch({ type: 'updateComponent', ids, patch: { layer } }, 'Change layer')} options={[['', '(mixed)'] as const, ...p.layers.map((l) => [l.id, l.name] as const)]} /></Field>
+      <Field label="Material"><Select why={why} value={(same('material') as string | undefined) ?? ''} onChange={(material) => material && dispatch({ type: 'updateComponent', ids, patch: { material } }, 'Change material')} options={[['', '(mixed)'] as const, ...MATERIALS.map((m) => [m.id, m.name] as const)]} /></Field>
+      <Field label="Lumber size"><Select why={why} id="multi-nominal" value={(same('nominal') as string | undefined) ?? ''} onChange={(nominal) => nominal && dispatch({ type: 'updateComponent', ids, patch: { nominal } }, 'Change size')} options={[['', '(mixed / custom)'] as const, ...LUMBER_SIZES.map((s) => [s.nominal, s.nominal.replace('x', ' × ')] as const)]} /></Field>
+      <Field label="Status"><Select why={why} value={(same('verification') as Verification | undefined) ?? ('' as Verification)} onChange={(verification) => verification && dispatch({ type: 'updateComponent', ids, patch: { verification } }, 'Change status')} options={[['' as Verification, '(mixed)'] as const, ...VER]} /></Field>
       <p className="hint">Use the Modify and Cut tabs to move, align, pattern or cut all of them together.</p>
     </>
   );
@@ -245,7 +278,7 @@ function ArrayDetails({ a }: { a: ArrayDef }) {
     <>
       <h3>{a.type === 'linear' ? 'Row pattern' : 'Radial pattern'}</h3>
       <Field label="Name"><TextInput value={a.name} onCommit={(name) => upd({ name })} /></Field>
-      <Field label="Total count"><CountInput id="arrayedit-count" value={a.count} min={2} disabled={!!a.countFromRef} onCommit={(count) => upd({ count })} /></Field>
+      <Field label="Total count"><CountInput id="arrayedit-count" value={a.count} min={2} why={a.countFromRef ? `The count comes from the layout “${p.references[a.countFromRef]?.name ?? 'missing'}”. Change the number of lines there.` : null} onCommit={(count) => upd({ count })} /></Field>
       {a.countFromRef && <p className="hint">The count comes from layout "{p.references[a.countFromRef]?.name ?? 'missing'}" (currently {arrayCount(p, a)}).</p>}
       {a.type === 'linear' && a.step && <Field label="Spacing" wide><label>Spacing, centre to centre — right, back, up</label><VecInput idPrefix="arrayedit-step" value={a.step} onCommit={(step) => upd({ step })} /></Field>}
       {a.type === 'radial' && <Field label="Through"><AngleInput value={a.sweepDeg ?? 360} onCommit={(sweepDeg) => upd({ sweepDeg })} /></Field>}

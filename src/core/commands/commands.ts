@@ -72,6 +72,14 @@ export type Command =
   | { type: 'deleteCamera'; id: string }
   | { type: 'markIntentional'; a: string; b: string; intentional: boolean };
 
+/** Fewest pieces an operation can work on. The interface's assistance (src/assist/ops.ts) reads the same numbers. */
+export const MIN_PIECES = { distribute: 3, spaceOnCenter: 2 } as const;
+/** Patterns that a cut made "where each board sits" would break apart: those with their original and a copy both in `ids`. */
+export function patternsBrokenBy(p: Project, ids: string[]): ArrayDef[] {
+  const set = new Set(ids);
+  return Object.values(p.arrays).filter((a) => a.sourceIds.some((s) => set.has(s)) && ids.some((id) => p.components[id]?.generatedBy?.arrayId === a.id));
+}
+
 export interface CommandReport extends RegenReport { warnings: string[]; createdRefs: string[]; ok: boolean }
 export interface CommandResult { project: Project; report: CommandReport }
 
@@ -222,10 +230,7 @@ function run(ctx: Ctx, cmd: Command): void {
    * repeats the cut on every copy, which is what a radial section wants.)
    */
   const detachPatterns = (ids: string[]) => {
-    const set = new Set(ids);
-    for (const a of Object.values(p.arrays)) {
-      if (!a.sourceIds.some((sid) => set.has(sid))) continue;
-      if (!Object.values(p.components).some((c) => c.generatedBy?.arrayId === a.id && set.has(c.id))) continue;
+    for (const a of patternsBrokenBy(p, ids)) {
       p.arrays = { ...p.arrays }; delete p.arrays[a.id];
       for (const c of Object.values(p.components)) {
         if (c.generatedBy?.arrayId !== a.id) continue;
@@ -371,7 +376,7 @@ function run(ctx: Ctx, cmd: Command): void {
       if (list.some((c) => !c)) return;
       const ax = cmd.axis;
       const items = (list as Component[]).map((c) => ({ c, center: worldCenter(c)[ax] })).sort((a, b) => a.center - b.center);
-      if (items.length < (cmd.type === 'distribute' ? 3 : 2)) return ctx.fail(cmd.type === 'distribute' ? 'Select at least three pieces to distribute evenly.' : 'Select at least two pieces to space on center.');
+      if (items.length < (cmd.type === 'distribute' ? MIN_PIECES.distribute : MIN_PIECES.spaceOnCenter)) return ctx.fail(cmd.type === 'distribute' ? 'Select at least three pieces to distribute evenly.' : 'Select at least two pieces to space on center.');
       const first = items[0]!.center, last = items[items.length - 1]!.center;
       const step = cmd.type === 'distribute' ? (last - first) / (items.length - 1) : cmd.spacing;
       items.forEach((it, i) => {

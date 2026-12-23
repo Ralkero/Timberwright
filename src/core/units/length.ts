@@ -45,7 +45,7 @@ export function parseLength(input: string, bareUnit: 'in' | 'ft' | 'mm' = 'in'):
   if (!s) return { ok: false, error: 'Enter a measurement, for example 12\' 6-3/8"' };
   let sign = 1;
   if (s[0] === '-' || s[0] === '+') { if (s[0] === '-') sign = -1; s = s.slice(1).trim(); }
-  if (!s) return { ok: false, error: 'Missing number' };
+  if (!s) return { ok: false, error: 'Enter a number after the sign, for example -6 1/2' };
 
   const metric = RE_METRIC.exec(s);
   if (metric) {

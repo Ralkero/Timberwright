@@ -51,6 +51,33 @@ export interface Ctx {
   isNew: (id: string) => boolean;
 }
 
+/**
+ * Something a step needs for as long as it is being worked on — not only when it opens. It is checked again on every
+ * change; when it stops being true the card says so and offers a way back. It is never part of deciding whether the
+ * step is done, and putting it right never completes anything.
+ */
+export interface Need {
+  /** Pieces that have to be selected. */
+  pieces: (c: Ctx) => string[];
+  /** The same, in words that fit after "This step needs": "the decking board you placed in the previous exercise". */
+  what: string;
+  /** Heading when nothing is selected. Default: "Select “name” first." */
+  title?: string;
+  /** Why: "The row pattern needs a board to copy." */
+  why?: string;
+  /** What to do afterwards: "Click the highlighted decking board, then choose Modify and Row pattern." */
+  then?: string;
+  /** Word for the buttons: "Board" gives "Highlight Board" and "Select Board". */
+  noun?: string;
+  /**
+   * For exercises where choosing the pieces is part of the task: say nothing until this is true (usually: until the
+   * tool that uses them is open).
+   */
+  when?: (c: Ctx) => boolean;
+  /** What having more selected would do: "The pattern would repeat all of them." */
+  extra?: string;
+}
+
 export interface Step {
   id: string;
   kind: StepKind;
@@ -66,6 +93,13 @@ export interface Step {
   place?: 'auto' | 'left' | 'right' | 'top' | 'bottom' | 'center';
   /** Put the application in the state this step needs (open a tab, show a panel). Must be safe to repeat. */
   require?: (c: Ctx) => void;
+  /**
+   * What must STAY true while the step is open (`require` only arranges it once, `done` only judges the result).
+   * Most steps need nothing here: a step that opens with a piece selected and points at a form or property that
+   * works on it is watched automatically (see needs.ts). Use `needs` to say it in the lesson's own words, or `null`
+   * if the selection is meant to change.
+   */
+  needs?: Need | null;
   /** True once the learner has done it. Absent = informational (Next button). */
   done?: (c: Ctx) => boolean;
   /** A short correction when the learner has done something else, or null. Say WHICH requirement failed. */

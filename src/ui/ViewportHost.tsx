@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Viewport, viewportRef } from '../render/viewport';
 import { useApp } from '../state/store';
 import { LabelLayer, labelLayerRef, useLabels } from '../annotate';
+import { useBlocker } from '../assist';
 import { Plan2D } from './Plan2D';
 
 export function ViewportHost({ webgl }: { webgl: boolean }) {
@@ -10,6 +11,7 @@ export function ViewportHost({ webgl }: { webgl: boolean }) {
   const preliminary = useApp((s) => s.project.preliminary);
   const empty = useApp((s) => Object.keys(s.project.components).length === 0 && Object.keys(s.project.references).length === 0);
   const tool = useApp((s) => s.tool);
+  const canMove = !useBlocker(tool === 'move' ? 'move' : null); // the panel says what is missing
   const section = useApp((s) => s.section.enabled);
   useEffect(() => {
     if (!webgl || !host.current) return;
@@ -39,7 +41,7 @@ export function ViewportHost({ webgl }: { webgl: boolean }) {
       {webgl && preliminary && !empty && <div className="vp-note" data-testid="prelim-note">Preliminary drawing for planning — not for construction, not an engineering or code review.</div>}
       {webgl && empty && tool === 'select' && <div className="vp-note">Empty project. Add lumber from the <b>Build</b> tab, draw layout lines from <b>Layout</b>, or open one of the <b>Examples</b>. Drag to turn the view, right-drag to slide it, wheel to zoom.</div>}
       {pick && <div className="vp-banner" data-testid="pick-banner"><span>{pick.prompt}</span><button type="button" onClick={() => { pick.onCancel?.(); useApp.getState().requestPick(null); }}>Finish (Esc)</button></div>}
-      {!pick && tool === 'move' && <div className="vp-banner"><span>Drag a selected piece to move it</span></div>}
+      {!pick && tool === 'move' && canMove && <div className="vp-banner"><span>Drag a selected piece to move it</span></div>}
       {section && <div className="vp-note" style={{ top: 'auto', bottom: 8 }}>Section cut is on (view only)</div>}
     </div>
   );

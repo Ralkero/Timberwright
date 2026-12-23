@@ -7,6 +7,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { createPortal } from 'react-dom';
 import { viewportRef } from '../render/viewport';
 import { labelLayerRef } from '../annotate/layer';
+import { Notice, dismiss, runFix, useAssist, type Fix } from '../assist';
 import { saveProject } from '../state/files';
 import { useApp } from '../state/store';
 import {
@@ -86,6 +87,14 @@ function measure(step: Step | null): Measured {
       if (vp && hostRect) for (const p of pts) { const s = vp.screenOfPoint(p); if (s.x >= hostRect.left && s.x <= hostRect.right && s.y >= hostRect.top && s.y <= hostRect.bottom) { m.dots.push({ x: Math.round(s.x), y: Math.round(s.y) }); m.anchor ??= { left: s.x - 14, top: s.y - 14, right: s.x + 14, bottom: s.y + 14 }; } }
     }
   }
+  // a piece that has to be selected again is ringed too, and the drawing stays bright while it is
+  const lost = useTutor.getState().assist?.pieces ?? [];
+  if (lost.length && vp && hostRect) {
+    wantView = true;
+    const r = vp.screenRectOf(lost.filter((id) => vp.isDrawn(id)));
+    const cl = r ? { left: Math.max(r.left, hostRect.left), top: Math.max(r.top, hostRect.top), right: Math.min(r.right, hostRect.right), bottom: Math.min(r.bottom, hostRect.bottom) } : null;
+    if (cl && cl.right > cl.left && cl.bottom > cl.top) { const ring = pad(cl, 8); m.rings.push(ring); m.anchor ??= ring; }
+  }
   if (step.labels) wantView = true; // labelled geometry must stay bright
   if (wantView && hostRect) m.holes.push(hostRect);
   if (missed && !m.anchor) m.missing = missed; // only when nothing at all can be pointed at
@@ -112,7 +121,7 @@ function useMeasured(step: Step | null, on: boolean): Measured {
     const vp = viewportRef.current; if (vp) offs.push(vp.onFrame(ask));
     const app = document.querySelector('.app');
     if (app) {
-      const mo = new MutationObserver(ask); mo.observe(app, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-selected', 'aria-pressed', 'class', 'disabled'] }); offs.push(() => mo.disconnect());
+      const mo = new MutationObserver(ask); mo.observe(app, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-selected', 'aria-pressed', 'class', 'disabled', 'aria-disabled'] }); offs.push(() => mo.disconnect());
       if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(ask); ro.observe(app); const v = q('viewport'); if (v) ro.observe(v); offs.push(() => ro.disconnect()); }
     }
     ask();
@@ -187,12 +196,16 @@ function Figure({ kind }: { kind: NonNullable<Step['figure']> }) {
     </svg>);
 }
 
+/** A lesson can also be shown or reset; everything else is the application's own recovery action. */
+const recover = (f: Fix) => { if (f.do === 'showMe') void showMe(); else if (f.do === 'resetStep') void resetStep(); else runFix(f); };
+
 const CARD_W = 372;
 function LessonOverlay() {
   const t = useTutor();
   const lesson = currentLesson();
   const step = currentStep();
   const m = useMeasured(step, true);
+  const tried = useAssist((a) => a.active); // something blocked was pressed on the ribbon: the card explains it, once
   const card = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: CARD_W, h: 260 });
   const [win, setWin] = useState({ w: window.innerWidth, h: window.innerHeight });
@@ -248,7 +261,9 @@ function LessonOverlay() {
           {t.coach && <p className="tut-coach" data-testid="tut-coach">{t.coach}</p>}
           {!done && t.note && <p className="tut-note" data-testid="tut-note"><b>Not quite.</b> {t.note}</p>}
           {!done && t.demoFailed && <p className="tut-note" data-testid="tut-demo-failed"><b>The demonstration did not complete this step,</b> so it has not been counted. Press Reset Step and try Show Me once more, or Skip Step to move on.</p>}
-          {!done && m.missing && <p className="tut-note" data-testid="tut-missing">The control for this step is not on screen just now. <button type="button" className="btn small" data-testid="tut-bring" onClick={() => { try { step.require?.(makeCtx()); } catch { /* ignore */ } useApp.getState().set({ leftOpen: true, rightOpen: true }); window.setTimeout(() => reveal(step), 80); }}>Take me to it</button></p>}
+          {!done && t.assist && <Notice id="tut-assist" g={t.assist} onFix={recover} />}
+          {!done && !t.assist && tried?.at === 'bar' && !t.busy && <Notice id="tut-tried" compact g={tried.g} stuck={tried.stuck} tries={tried.n} onFix={recover} onClose={dismiss} />}
+          {!done && !t.assist && m.missing && <p className="tut-note" data-testid="tut-missing">The control for this step is not on screen just now. <button type="button" className="btn small" data-testid="tut-bring" onClick={() => { try { step.require?.(makeCtx()); } catch { /* ignore */ } useApp.getState().set({ leftOpen: true, rightOpen: true }); window.setTimeout(() => reveal(step), 80); }}>Take me to it</button></p>}
           {showHint && <p className="tut-hint" data-testid="tut-hint"><b>Tip:</b> {step.hint}</p>}
           {t.rewindAsk && (
             <div className="tut-ask" role="alertdialog" aria-label="Repeat this step?" data-testid="tut-rewind">

@@ -116,10 +116,11 @@ export class LabelLayer {
         }
         for (const r of Object.values(p.references)) if (!ok.has(r.id) && !r.hidden && r.id !== active.value) add({ key: `no:${r.id}`, geo: { ref: r.id }, label: r.name, note: `Cannot be used as ${active.label}`, role: 'waste', hoverOnly: true, priority: 1 });
         if (!active.value && active.candidates.length) banner = `${active.label}: click a labelled line in the drawing, or choose it from the list`;
-        else if (!active.value) banner = `${active.label}: nothing drawn yet that can be used`;
+        // (nothing drawn yet that can be used: the tool's own panel says so and offers to draw it)
       }
       const act = this.activeField();
-      for (const a of registry.annots()) { if (a.when === 'active' && !(act && fieldsOf(a).includes(act))) continue; add({ ...a }); }
+      // while a lesson is asking for another piece to be selected, the tool's names for the present one would contradict it
+      for (const a of registry.annots(registry.tutorial()?.mute ? 'assist' : undefined)) { if (a.when === 'active' && !(act && fieldsOf(a).includes(act))) continue; add({ ...a }); }
       const tut = registry.tutorial();
       const nextSlot = tut ? tut.labels.map((t) => (t.choose && 'ref' in t.geo ? { t, sl: slots.find((x) => x.field === t.choose && (!t.as || x.label === t.as)) } : null)).find((x) => x && x.sl && x.sl.value !== ('ref' in x.t.geo ? x.t.geo.ref : ''))?.sl : undefined;
       if (tut) {
@@ -200,7 +201,7 @@ export class LabelLayer {
     el.addEventListener('pointerenter', () => this.setHover(key));
     el.addEventListener('pointerleave', () => { if (this.hoverKey === key) this.setHover(null); });
     el.addEventListener('pointerdown', (e) => e.stopPropagation());
-    el.addEventListener('click', (e) => { e.stopPropagation(); this.activate(key); });
+    el.addEventListener('click', (e) => { e.stopPropagation(); this.activate(key, e); });
     el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); this.activate(key); } });
     this.labels.appendChild(el);
     return { a: null as unknown as Annot, shape: null as unknown as Shape, key, g, casing, stroke, main, leader, dot, el, text: '', w: 0, h: 0, lines: [], closed: [], anchor: null, shown: false };
@@ -295,10 +296,12 @@ export class LabelLayer {
     return true;
   }
   /** A label was clicked (or Enter pressed on it). Goes through the same path as the control or the drawing. */
-  private activate(key: string) {
+  private activate(key: string, ev?: MouseEvent) {
     const it = this.items.get(key); if (!it) return;
     if (it.a.onSelect) { it.a.onSelect(); return; }
-    if (it.a.pick && it.anchor && useApp.getState().pick) { const r = this.vp.canvas.getBoundingClientRect(); this.vp.pickAtClient(r.left + it.anchor.x, r.top + it.anchor.y); }
+    if (it.a.pick && it.anchor && useApp.getState().pick) { const r = this.vp.canvas.getBoundingClientRect(); this.vp.pickAtClient(r.left + it.anchor.x, r.top + it.anchor.y); return; }
+    // a label that is only a name must not keep the user from clicking the lumber behind it
+    if (ev && !useApp.getState().pick) this.vp.selectAt(ev);
   }
   private unlink() { for (const e of this.linked) e.classList.remove('ann-linked'); this.linked = []; }
   private link(a: Annot | null) {
@@ -315,7 +318,7 @@ export class LabelLayer {
   private avoid(host: DOMRect): { boxes: Box[]; dots: Pt[] } {
     const boxes: Box[] = [], dots: Pt[] = [];
     const W = host.width, H = host.height;
-    for (const e of document.querySelectorAll('.tut-card, .vp-tools, .vp-banner, .vp-note, .vp-compass, .ann-banner:not([hidden]), .vp-label, .tut-help-bar')) {
+    for (const e of document.querySelectorAll('.tut-card, .assist-bar, .vp-tools, .vp-banner, .vp-note, .vp-compass, .ann-banner:not([hidden]), .vp-label, .tut-help-bar')) {
       const r = e.getBoundingClientRect(); if (!r.width || !r.height) continue;
       const b = { left: r.left - host.left - 6, top: r.top - host.top - 6, right: r.right - host.left + 6, bottom: r.bottom - host.top + 6 };
       if (b.right > 0 && b.left < W && b.bottom > 0 && b.top < H) boxes.push(b);

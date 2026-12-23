@@ -2,7 +2,7 @@
  * Tool forms shown at the top of the right-hand panel. Every button here ends in an ordinary construction
  * command (`dispatch`), the same commands the sample projects are scripted from.
  */
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { v, type Vec3 } from '../core/math';
 import { crosscutPlane } from '../core/geometry/machining';
 import { evaluateWaste, kernelReady } from '../core/geometry/solid';
@@ -15,13 +15,15 @@ import { LUMBER_SIZES, MATERIALS, lookupLumber } from '../core/lumber/library';
 import { KIND_LABEL, type Anchor, type Component, type ComponentKind, type Face, type MachiningOp, type MachiningOpInput, type PointRef, type Project, type Reference, type ReferenceInput, type Stock } from '../core/model/types';
 import { useApp, type SnapInfo, type ToolId } from '../state/store';
 import { viewportRef } from '../render/viewport';
+import { FormGuide, Go, type OpId, crosscutProblem, draftProblem, opOfTool, refNeeded, ripProblem, rules, splitProblem, type Guidance, type RefNeed } from '../assist';
 import { AngleInput, CountInput, Field, LengthInput, OptLengthInput, Select, TextInput, Toggle, VecInput, useFmt } from './inputs';
 
 // ───────────────────────── helpers ─────────────────────────
 export function pickPoint(prompt: string, cb: (s: SnapInfo) => void, keep = false) {
   useApp.getState().requestPick({ prompt, onPick: (s) => { if (!keep) useApp.getState().requestPick(null); cb(s); } });
 }
-function PickBtn({ prompt, onPick, children, id }: { prompt: string; onPick: (s: SnapInfo) => void; children?: ReactNode; id?: string }) {
+function PickBtn({ prompt, onPick, children, id, op }: { prompt: string; onPick: (s: SnapInfo) => void; children?: ReactNode; id?: string; op?: OpId }) {
+  if (op) return <Go id={id} op={op} onClick={() => pickPoint(prompt, onPick)}>{children}</Go>;
   return <button type="button" className="btn small" data-testid={id} onClick={() => pickPoint(prompt, onPick)}>{children ?? 'Pick in view'}</button>;
 }
 const AXES = [[0, 'Left ↔ right'], [1, 'Front ↔ back'], [2, 'Up ↕ down']] as const;
@@ -33,7 +35,17 @@ function useSelected(): Component[] {
   const comps = useApp((s) => s.project.components);
   return useMemo(() => sel.map((id) => comps[id]).filter((c): c is Component => !!c), [sel, comps]);
 }
-const NeedSel = ({ n = 1, what = 'piece' }: { n?: number; what?: string }) => <p className="hint">Select {n > 1 ? `at least ${n} ${what}s` : `the ${what}(s)`} in the view first. Hold Shift to select several.</p>;
+/**
+ * The board a cutting form describes: the first one selected or, while nothing is selected, the one it was describing
+ * a moment ago — so the form and everything typed into it stay put while the assistance note asks for a board.
+ */
+function useBoard(sel: Component[]): { c: Component | undefined; waiting: boolean } {
+  const held = useRef<string | null>(null);
+  const comps = useApp((s) => s.project.components);
+  if (sel[0]) held.current = sel[0].id;
+  const c = sel[0] ?? (held.current ? comps[held.current] : undefined);
+  return { c, waiting: !sel.length };
+}
 /** The four corners of a board's cross-section at each given distance along it — the line a saw would follow. */
 function cutPath(c: Component, xs: number[]): Vec3[] {
   const { width: w, thickness: t } = c.stock;
@@ -224,7 +236,7 @@ export function RefFields({ value, onChange, idp = 'ref' }: { value: RefDraft; o
       <div className="row">
         <button type="button" className="btn small" data-testid={`${idp}-poly-click`} onClick={() => { let pts = r.points; pickPoint('Click each corner in order (Esc to finish)', (s) => { pts = [...pts, s.point]; onChange({ points: pts }); }, true); }}>Add corners by clicking…</button>
         <button type="button" className="btn small" onClick={() => onChange({ points: [...r.points, r.points[r.points.length - 1] ?? [0, 0, 0]] })}>Add corner</button>
-        <button type="button" className="btn small" disabled={!r.points.length} onClick={() => onChange({ points: r.points.slice(0, -1) })}>Remove last</button>
+        {r.points.length > 0 && <button type="button" className="btn small" onClick={() => onChange({ points: r.points.slice(0, -1) })}>Remove last</button>}
       </div>
     </>);
     case 'ngon': return (<>
@@ -235,7 +247,7 @@ export function RefFields({ value, onChange, idp = 'ref' }: { value: RefDraft; o
       <Field label="Turned"><AngleInput value={r.rotationDeg} onCommit={(x) => onChange({ rotationDeg: x })} /></Field>
     </>);
     case 'offset': return (<>
-      <Field label="Offset from"><RefSelect id={`${idp}-source`} value={r.sourceId} types={['circle', 'line', 'rect', 'polygon', 'ngon', 'arc', 'offset']} slot={{ label: 'Offset from', role: 'primary', auto: !editing, passive: editing, note: 'The original line' }} onChange={(x) => onChange({ sourceId: x })} /></Field>
+      <Field label="Offset from"><RefSelect id={`${idp}-source`} value={r.sourceId} types={['circle', 'rect', 'polygon', 'ngon', 'offset']} slot={{ label: 'Offset from', role: 'primary', auto: !editing, passive: editing, note: 'The original line' }} onChange={(x) => onChange({ sourceId: x })} /></Field>
       <Field label="Distance"><LengthInput id={`${idp}-distance`} value={r.distance} onCommit={(x) => onChange({ distance: x })} /></Field>
       <p className="hint">A positive distance goes outward (bigger circle, outside of an outline). It follows the original if that changes.</p>
     </>);
@@ -253,6 +265,21 @@ export function RefFields({ value, onChange, idp = 'ref' }: { value: RefDraft; o
     </>);
     case 'elevation': return <Field label="Height"><LengthInput id={`${idp}-z`} value={r.z} onCommit={(x) => onChange({ z: x })} /></Field>;
   }
+}
+
+// what a form that works from existing layout geometry needs, and what to offer when there is none
+const NEED_LINE: RefNeed = { types: ['line'], field: 'Line', control: 'move-line', why: 'Moving along a layout line needs a straight line to follow.', make: ['line'], tool: 'move' };
+const NEED_CUTREF: RefNeed = { types: ['line', 'plane', 'elevation', 'radial', 'rect', 'polygon', 'ngon', 'offset'], field: 'Cut along', control: 'cutref-ref', why: 'Cut to line needs a straight layout line for the saw to follow.', others: 'A circle cannot be used here; use Trim to boundary for a round cut.', make: ['line'], tool: 'cut-ref' };
+const NEED_BOUND: RefNeed = { types: ['circle', 'offset', 'rect', 'polygon', 'ngon'], field: 'Boundary', control: 'bound-ref', why: 'Trim to boundary needs a circle or a closed outline to trim to.', others: 'An open line has no inside or outside; use Cut to line for that.', make: ['circle', 'rect'], tool: 'cut-boundary' };
+const NEED_OFFSET: RefNeed = { types: ['circle', 'rect', 'polygon', 'ngon', 'offset'], field: 'Offset from', control: 'ref-source', why: 'The offset tool needs an existing circle or closed outline to measure from.', others: 'An open line or arc cannot be offset, because it has no inside or outside.', make: ['circle', 'rect'], tool: 'ref-offset' };
+const NEED_RADIAL: RefNeed = { types: ['circle', 'offset', 'ngon'], field: 'Inner circle', control: 'ref-source', why: 'Radial lines run out from the centre of a circle, so there has to be a circle for them to start on.', make: ['circle'], tool: 'ref-radial' };
+/** Why this layout line or shape cannot be added yet. The last word is the resolver's own, the one the command asks. */
+function draftNeed(p: Project, draft: RefDraft, tool: ToolId): Guidance | null {
+  const src = (draft.sourceId as string | undefined) ?? '';
+  if (draft.type === 'offset' || draft.type === 'radial') { const g = refNeeded(p, src, draft.type === 'offset' ? NEED_OFFSET : NEED_RADIAL); if (g) return g; }
+  if (draft.type === 'polygon' && (draft.points as Vec3[]).length < 3) { const n = (draft.points as Vec3[]).length; return { id: 'ref-polygon:corners', severity: 'block', title: 'A polygon needs at least three corners.', text: n ? `It has ${n} so far.` : 'Click them in order around the outline.', fixes: [{ do: 'press', id: 'ref-poly-click', label: n ? 'Click more corners' : 'Click the corners now' }] }; }
+  const msg = draftProblem(p, draft);
+  return msg ? { id: `${tool}:invalid`, severity: 'block', title: 'This cannot be drawn with these settings.', text: `${msg.replace(/\.?$/, '.')}`, fixes: [] } : null;
 }
 
 function ReferenceForm({ tool }: { tool: ToolId }) {
@@ -283,7 +310,7 @@ function ReferenceForm({ tool }: { tool: ToolId }) {
     <>
       <RefFields value={draft} onChange={(patch) => setDraft((d0) => ({ ...d0, ...patch }))} />
       <Field label="Name"><TextInput id="ref-name" value={name} placeholder="(optional)" onCommit={setName} /></Field>
-      <div className="row"><button type="button" className="btn primary" data-testid="ref-add" onClick={add}>Add to layout</button></div>
+      <div className="row"><Go id="ref-add" primary also={draftNeed(project, draft, tool)} onClick={add}>Add to layout</Go></div>
       <p className="hint">Layout lines are not lumber. Pieces can snap to them, span between their points and be cut to them.</p>
     </>
   );
@@ -318,11 +345,10 @@ function MoveForm() {
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sel, delta.join(','), mode, lineId, dist, from, p.references, fmt]);
-  if (!sel.length) return <NeedSel />;
   const ids = sel.map((c) => c.id);
   const alongLine = () => {
     const res = lineId ? resolveRef(p, lineId) : null;
-    if (!res || res.kind !== 'segments' || !res.segments[0]) { useApp.getState().toast('warn', 'Choose a layout line to move along.'); return; }
+    if (!res || res.kind !== 'segments' || !res.segments[0]) return; // the button says so before it gets here
     const d = v.norm(v.sub(res.segments[0][1], res.segments[0][0]));
     dispatch({ type: 'move', ids, delta: v.scale(d, dist) }, 'Move');
   };
@@ -333,15 +359,15 @@ function MoveForm() {
         <>
           <Field label="Distance" wide><label>{mode === 'world' ? 'Right, back, up (negative = left, front, down)' : 'Along length, across width, through thickness'}</label><VecInput idPrefix="move" value={delta} onCommit={setDelta} /></Field>
           <div className="row">
-            <button type="button" className="btn primary" data-testid="move-apply" onClick={() => dispatch({ type: 'move', ids, delta, space: mode }, 'Move')}>Move</button>
-            <PickBtn id="move-pick" prompt="Click the point to move FROM" onPick={(a) => { setFrom(a.point); pickPoint('Click the point to move TO', (b) => dispatch({ type: 'move', ids, delta: v.sub(b.point, a.point) }, 'Move')); }}>From point → to point…</PickBtn>
+            <Go id="move-apply" op="move" primary also={rules.zeroMove(delta, 'move-x')} onClick={() => dispatch({ type: 'move', ids, delta, space: mode }, 'Move')}>Move</Go>
+            <PickBtn id="move-pick" op="move" prompt="Click the point to move FROM" onPick={(a) => { setFrom(a.point); pickPoint('Click the point to move TO', (b) => dispatch({ type: 'move', ids, delta: v.sub(b.point, a.point) }, 'Move')); }}>From point → to point…</PickBtn>
           </div>
         </>
       ) : (
         <>
           <Field label="Line"><RefSelect id="move-line" value={lineId} onChange={setLineId} types={['line']} slot={{ label: 'Line', role: 'primary', auto: true, note: 'Pieces slide along this line' }} /></Field>
-          <Field label="Distance"><LengthInput value={dist} onCommit={setDist} /></Field>
-          <div className="row"><button type="button" className="btn primary" onClick={alongLine}>Move</button></div>
+          <Field label="Distance"><LengthInput id="move-dist" value={dist} onCommit={setDist} /></Field>
+          <div className="row"><Go id="move-line-apply" op="move" primary also={refNeeded(p, lineId, NEED_LINE)} onClick={alongLine}>Move</Go></div>
         </>
       )}
       <p className="hint">You can also drag the selected piece in the view. It snaps to corners, edges and layout lines; hold Shift to drag freely.</p>
@@ -371,19 +397,18 @@ function RotateForm() {
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sel, axis, space, pivot]);
-  if (!sel.length) return <NeedSel />;
   const go = (a: number) => dispatch({ type: 'rotate', ids: sel.map((c) => c.id), axis, angleDeg: a, space, pivot }, 'Rotate');
   return (
     <>
       <Field label="Turn about"><Select id="rot-axis" value={axis} onChange={setAxis} options={space === 'world'
         ? [['z', 'Upright axis (swing on the ground)'], ['y', 'Front-back axis (tip sideways)'], ['x', 'Left-right axis (tip forward/back)']] as const
         : [['x', 'Its own length (roll)'], ['y', 'Its own width'], ['z', 'Its own thickness']] as const} /></Field>
-      <Field label="Measured"><Select value={space} onChange={setSpace} options={[['world', 'Square to the site'], ['local', 'About the piece itself']] as const} /></Field>
+      <Field label="Measured"><Select id="rot-space" value={space} onChange={setSpace} options={[['world', 'Square to the site'], ['local', 'About the piece itself']] as const} /></Field>
       <Field label="Pivot"><Select id="rot-pivot" value={pivot} onChange={setPivot} options={[['selection', 'Middle of the selection'], ['each', 'Each piece about its own middle']] as const} /></Field>
       <Field label="Angle"><AngleInput id="rot-angle" value={angle} onCommit={setAngle} /></Field>
       <div className="row">
-        <button type="button" className="btn primary" data-testid="rot-apply" onClick={() => go(angle)}>Rotate</button>
-        <button type="button" className="btn" onClick={() => go(-angle)}>Other way</button>
+        <Go id="rot-apply" op="rotate" primary onClick={() => go(angle)}>Rotate</Go>
+        <Go id="rot-other" op="rotate" onClick={() => go(-angle)}>Other way</Go>
       </div>
       <p className="hint">Positive angles turn counter-clockwise when seen from above (or from the positive end of the axis).</p>
     </>
@@ -402,11 +427,10 @@ function DuplicateForm() {
         { key: 'dup-to', geo: { point: v.add(c0, offset) }, label: 'Copy goes here', note: 'Middle of the new copy', role: 'fresh' as const, priority: 7, field: 'dup-apply' }] : [])];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sel, offset.join(','), fmt]);
-  if (!sel.length) return <NeedSel />;
   return (
     <>
       <Field label="Offset" wide><label>Copy placed this far away — right, back, up</label><VecInput idPrefix="dup" value={offset} onCommit={setOffset} /></Field>
-      <div className="row"><button type="button" className="btn primary" data-testid="dup-apply" onClick={() => { const r = dispatch({ type: 'duplicate', ids: sel.map((c) => c.id), offset }, 'Duplicate'); if (r.report.ok) useApp.getState().select(r.report.created.filter((id) => r.project.components[id])); }}>Make a copy</button></div>
+      <div className="row"><Go id="dup-apply" op="duplicate" primary onClick={() => { const r = dispatch({ type: 'duplicate', ids: sel.map((c) => c.id), offset }, 'Duplicate'); if (r.report.ok) useApp.getState().select(r.report.created.filter((id) => r.project.components[id])); }}>Make a copy</Go></div>
       <p className="hint">The copy keeps the same cuts. For many evenly spaced copies use Row pattern or Radial pattern.</p>
     </>
   );
@@ -434,22 +458,21 @@ function AlignForm() {
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sel, axis, mode]);
-  if (sel.length < 2) return <NeedSel n={2} />;
-  const anchor = sel[sel.length - 1]!;
+  const anchor = sel.length > 1 ? sel[sel.length - 1] : undefined;
   const ids = sel.slice(0, -1).map((c) => c.id);
   const lo = ['left', 'front', 'bottom'][axis], hi = ['right', 'back', 'top'][axis];
   return (
     <>
-      <p className="hint"><b>{anchor.name}</b> (selected last) stays put. The other {ids.length} move{ids.length === 1 ? 's' : ''} to it.</p>
+      {anchor && <p className="hint"><b>{anchor.name}</b> (selected last) stays put. The other {ids.length} move{ids.length === 1 ? 's' : ''} to it.</p>}
       <Field label="Direction"><AxisSelect id="align-axis" value={axis} onChange={setAxis} /></Field>
       <Field label="How"><Select id="align-mode" value={mode} onChange={setMode} options={[['min', `Flush on the ${lo} faces`], ['center', 'Centres in line'], ['max', `Flush on the ${hi} faces`], ['after', `Butt against its ${hi} face`], ['before', `Butt against its ${lo} face`]] as const} /></Field>
       {(mode === 'after' || mode === 'before') && <Field label="Gap between"><LengthInput id="align-gap" value={gap} onCommit={setGap} /></Field>}
-      <div className="row"><button type="button" className="btn primary" data-testid="align-apply" onClick={() => dispatch({ type: 'align', ids, anchorId: anchor.id, axis, mode, clearance: gap }, 'Align')}>Align</button></div>
+      <div className="row"><Go id="align-apply" op="align" primary onClick={() => anchor && dispatch({ type: 'align', ids, anchorId: anchor.id, axis, mode, clearance: gap }, 'Align')}>Align</Go></div>
       <h3>Spacing</h3>
       <Field label="On centre"><LengthInput id="space-oc" value={spacing} min={1e-6} onCommit={setSpacing} /></Field>
       <div className="row">
-        <button type="button" className="btn" data-testid="space-apply" onClick={() => dispatch({ type: 'spaceOnCenter', ids: sel.map((c) => c.id), axis, spacing }, 'Space on centre')}>Space on centre</button>
-        <button type="button" className="btn" data-testid="space-distribute" disabled={sel.length < 3} onClick={() => dispatch({ type: 'distribute', ids: sel.map((c) => c.id), axis }, 'Distribute')}>Spread evenly</button>
+        <Go id="space-apply" op="space-oc" onClick={() => dispatch({ type: 'spaceOnCenter', ids: sel.map((c) => c.id), axis, spacing }, 'Space on centre')}>Space on centre</Go>
+        <Go id="space-distribute" op="distribute" onClick={() => dispatch({ type: 'distribute', ids: sel.map((c) => c.id), axis }, 'Distribute')}>Spread evenly</Go>
       </div>
       <p className="hint">Spacing keeps the first piece (lowest along that direction) where it is. "Spread evenly" keeps both end pieces.</p>
     </>
@@ -471,7 +494,6 @@ function BetweenForm() {
       ...(a && b ? [{ key: 'bw-span', geo: { segment: [a.point, b.point] as [Vec3, Vec3] }, label: `Span ${fmt(v.dist(a.point, b.point))}`, note: 'The piece is cut to this length', role: 'measure' as const, priority: 7, field: 'between-apply' }] : [])];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sel, a, b, fmt]);
-  if (sel.length !== 1) return <p className="hint">Select one piece. It will be turned and cut to length to span between two points you pick.</p>;
   const end = (s: SnapInfo): Vec3 | PointRef => s.refPoint ?? s.point;
   return (
     <>
@@ -479,8 +501,8 @@ function BetweenForm() {
       <div className="row"><PickBtn id="between-b" prompt="Click the second point" onPick={setB}>Second point…</PickBtn><span>{b ? b.label : 'not picked'}</span></div>
       {a && b && <p className="hint">Span {fmt(v.dist(a.point, b.point))}{a.refPoint && b.refPoint ? ' — both ends are layout points, so the piece will follow them if the layout changes.' : ''}</p>}
       <Field label="Sits"><Select id="between-justify" value={justify} onChange={setJustify} options={[['center', 'Centred on the line'], ['left', 'To the left of the line'], ['right', 'To the right of the line']] as const} /></Field>
-      <Field label="Raised by"><LengthInput value={lift} onCommit={setLift} /></Field>
-      <div className="row"><button type="button" className="btn primary" data-testid="between-apply" disabled={!a || !b} onClick={() => a && b && dispatch({ type: 'placeBetween', id: sel[0]!.id, a: end(a), b: end(b), justify, lift }, 'Fit between points')}>Fit between</button></div>
+      <Field label="Raised by"><LengthInput id="between-lift" value={lift} onCommit={setLift} /></Field>
+      <div className="row"><Go id="between-apply" op="between" primary also={rules.bothPoints(a, b)} onClick={() => a && b && dispatch({ type: 'placeBetween', id: sel[0]!.id, a: end(a), b: end(b), justify, lift }, 'Fit between points')}>Fit between</Go></div>
     </>
   );
 }
@@ -522,7 +544,6 @@ function ArrayForm({ radial }: { radial: boolean }) {
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sel, radial, count, step.join(','), center.join(','), centerRef, countRef, sweep, p.references, fmt]);
-  if (!sel.length) return <NeedSel />;
   const create = () => dispatch({
     type: 'createArray', array: {
       type: radial ? 'radial' : 'linear', sourceIds: sel.map((c) => c.id), count,
@@ -535,14 +556,14 @@ function ArrayForm({ radial }: { radial: boolean }) {
       {radial ? (
         <>
           <Field label="Around"><RefSelect id="array-center-ref" value={centerRef} onChange={setCenterRef} types={['circle', 'offset', 'ngon', 'point']} none="— a point I pick —" slot={{ label: 'Around', role: 'primary', note: 'The pattern swings around its centre' }} /></Field>
-          {!centerRef && <Field label="Centre" wide><div className="row" style={{ justifyContent: 'space-between' }}><label>Centre point</label><PickBtn prompt="Click the centre to repeat around" onPick={(s) => setCenter(s.point)} /></div><VecInput idPrefix="array-center" value={center} onCommit={setCenter} /></Field>}
+          {!centerRef && <Field label="Centre" wide><div className="row" style={{ justifyContent: 'space-between' }}><label>Centre point</label><PickBtn id="array-center-pick" prompt="Click the centre to repeat around" onPick={(s) => setCenter(s.point)} /></div><VecInput idPrefix="array-center" value={center} onCommit={setCenter} /></Field>}
           <Field label="Through"><AngleInput id="array-sweep" value={sweep} onCommit={setSweep} /></Field>
           <Field label="Count from"><RefSelect id="array-count-ref" value={countRef} onChange={setCountRef} types={['radial', 'ngon']} none="— the number above —" slot={{ label: 'Count from', role: 'guide', note: 'One copy for each of these' }} /></Field>
         </>
       ) : (
         <Field label="Spacing" wide><label>Spacing, centre to centre — right, back, up</label><VecInput idPrefix="array-step" value={step} onCommit={setStep} /></Field>
       )}
-      <div className="row"><button type="button" className="btn primary" data-testid="array-apply" onClick={create}>Create pattern</button></div>
+      <div className="row"><Go id="array-apply" op={radial ? 'radial-array' : 'linear-array'} primary also={radial ? null : rules.zeroStep(step, 'array-step-y')} onClick={create}>Create pattern</Go></div>
       <p className="hint">The count includes the original. Copies follow the original: change the original or the count later and they update. A copy you move or cut by hand is kept as you left it and flagged.</p>
     </>
   );
@@ -570,7 +591,7 @@ const PreviewNote = () => <p className="hint"><span style={{ color: '#d32f2f', f
 function CrosscutForm() {
   const sel = useSelected();
   const fmt = useFmt();
-  const c = sel[0];
+  const { c, waiting } = useBoard(sel);
   const [end, setEnd] = useState<'start' | 'end'>('end');
   const [at, setAt] = useState<number | null>(null);
   const [miter, setMiter] = useState(0);
@@ -578,9 +599,9 @@ function CrosscutForm() {
   const [measuredAt, setMeasuredAt] = useState<'long' | 'short' | 'center'>('long');
   const atVal = at ?? (c ? (end === 'end' ? c.stock.length - 12 : 12) : 0);
   const op: MachiningOpInput | null = c ? { type: 'crosscut', end, at: atVal, miter, bevel, measuredAt: miter || bevel ? measuredAt : 'center' } : null;
-  useCutPreview(c, op);
+  useCutPreview(waiting ? undefined : c, op);
   useAnnots(() => {
-    if (!c || !op) return [];
+    if (!c || !op || waiting) return [];
     let k: ReturnType<typeof crosscutPlane> | null = null;
     try { k = crosscutPlane(c.stock, { ...op, id: 'p', enabled: true } as Extract<MachiningOp, { type: 'crosscut' }>); } catch { k = null; }
     const out: Annot[] = [...subject([c], sel.length > 1 ? `Board being cut (first of ${sel.length})` : 'Board being cut'), ...endAnnots(c, ['cut-end', 'cut-at'], true)];
@@ -597,8 +618,8 @@ function CrosscutForm() {
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [c, sel.length, JSON.stringify(op), fmt]);
-  if (!c || !op) return <NeedSel what="board" />;
+  }, [c, waiting, sel.length, JSON.stringify(op), fmt]);
+  if (!c || !op) return null; // the note above the form asks for a board
   let info: ReturnType<typeof crosscutPlane> | null = null;
   try { info = crosscutPlane(c.stock, { ...op, id: 'p', enabled: true } as Extract<MachiningOp, { type: 'crosscut' }>); } catch { info = null; }
   const angled = miter !== 0 || bevel !== 0;
@@ -618,7 +639,7 @@ function CrosscutForm() {
           {bevel !== 0 && <div><span>Bevel: blade tilt / angle at the tip</span><b>{Math.abs(bevel)}° / {90 - Math.abs(bevel)}°</b></div>}
         </div>
       )}
-      <div className="row"><button type="button" className="btn primary" data-testid="cut-apply" onClick={() => applyOp(sel, op, 'Cut')}>Make the cut{sel.length > 1 ? ` on ${sel.length} boards` : ''}</button></div>
+      <div className="row"><Go id="cut-apply" op="cut-cross" primary also={crosscutProblem(c, { end, at: atVal, miter, bevel, measuredAt: angled ? measuredAt : 'center' }, fmt)} onClick={() => applyOp(sel, op, 'Cut')}>Make the cut{sel.length > 1 ? ` on ${sel.length} boards` : ''}</Go></div>
       <PreviewNote />
       <p className="hint">Angles are saw settings: 0° is square, 45° is a standard miter. A positive miter leaves the long point on the front edge, a negative one on the back edge; a positive bevel leaves the long point on the bottom face. All distances are from the start end of the board.</p>
     </>
@@ -626,7 +647,7 @@ function CrosscutForm() {
 }
 function RipForm() {
   const sel = useSelected();
-  const c = sel[0];
+  const { c, waiting } = useBoard(sel);
   const [axis, setAxis] = useState<'width' | 'thickness'>('width');
   const [keep, setKeep] = useState<number | null>(null);
   const [from, setFrom] = useState<'near' | 'far'>('near');
@@ -634,9 +655,9 @@ function RipForm() {
   const fmt = useFmt();
   const full = c ? (axis === 'width' ? c.stock.width : c.stock.thickness) : 0;
   const op: MachiningOpInput | null = c ? { type: 'rip', axis, keep: keep ?? full / 2, from, bevel } : null;
-  useCutPreview(c, op);
+  useCutPreview(waiting ? undefined : c, op);
   useAnnots(() => {
-    if (!c || !op || op.type !== 'rip') return [];
+    if (!c || !op || waiting || op.type !== 'rip') return [];
     const L = c.stock.length, w = c.stock.width, t = c.stock.thickness, k = op.keep;
     const line: [Vec3, Vec3] = axis === 'width' ? [[0, from === 'near' ? k : w - k, t], [L, from === 'near' ? k : w - k, t]] : [[0, 0, from === 'near' ? k : t - k], [L, 0, from === 'near' ? k : t - k]];
     const lo = axis === 'width' ? (from === 'near' ? 'Front edge' : 'Back edge') : (from === 'near' ? 'Bottom face' : 'Top face');
@@ -645,22 +666,22 @@ function RipForm() {
       { key: 'rip-line', geo: { segment: [toWorld(c.placement, line[0]), toWorld(c.placement, line[1])] }, label: 'Rip line', note: `${fmt(k)} in from the ${lo.toLowerCase()}`, role: 'requested', priority: 9, field: ['rip-keep', 'rip-axis', 'rip-apply'] },
       { key: 'rip-keep', geo: { point: toWorld(c.placement, keepAt) }, label: 'Kept', note: `${lo} side`, role: 'keep', priority: 7, field: 'rip-from' }];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [c, JSON.stringify(op), fmt]);
-  if (!c || !op) return <NeedSel what="board" />;
+  }, [c, waiting, JSON.stringify(op), fmt]);
+  if (!c || !op) return null; // the note above the form asks for a board
   return (
     <>
       <Field label="Rip"><Select id="rip-axis" value={axis} onChange={(x) => { setAxis(x); setKeep(null); }} options={[['width', 'To width (narrower board)'], ['thickness', 'To thickness (re-saw thinner)']] as const} /></Field>
       <Field label="Keep"><LengthInput id="rip-keep" value={op.type === 'rip' ? op.keep : 0} min={1e-6} onCommit={setKeep} /></Field>
       <Field label="Keep the"><Select id="rip-from" value={from} onChange={setFrom} options={axis === 'width' ? [['near', 'Front edge side'], ['far', 'Back edge side']] as const : [['near', 'Bottom face side'], ['far', 'Top face side']] as const} /></Field>
-      <Field label="Blade tilt"><AngleInput value={bevel} limit={60} onCommit={setBevel} /></Field>
-      <div className="row"><button type="button" className="btn primary" data-testid="rip-apply" onClick={() => applyOp(sel, op, 'Rip')}>Rip</button></div>
+      <Field label="Blade tilt"><AngleInput id="rip-bevel" value={bevel} limit={60} onCommit={setBevel} /></Field>
+      <div className="row"><Go id="rip-apply" op="cut-rip" primary also={ripProblem(c, axis, op.type === 'rip' ? op.keep : 0, fmt)} onClick={() => applyOp(sel, op, 'Rip')}>Rip</Go></div>
       <PreviewNote />
     </>
   );
 }
 function NotchForm() {
   const sel = useSelected();
-  const c = sel[0];
+  const { c, waiting } = useBoard(sel);
   const [face, setFace] = useState<Face>('bottom');
   const [at, setAt] = useState(0);
   const [length, setLength] = useState(5.5);
@@ -669,11 +690,11 @@ function NotchForm() {
   const [offset, setOffset] = useState(0);
   const [size, setSize] = useState(1.5);
   const op: MachiningOpInput | null = c ? { type: 'notch', face, at, length, depth, ...(partial ? { across: { offset, size } } : {}) } : null;
-  useCutPreview(c, op);
-  useAnnots(() => (c ? [...subject([c], 'Board being notched'), ...endAnnots(c, ['notch-at']),
+  useCutPreview(waiting ? undefined : c, op);
+  useAnnots(() => (c && !waiting ? [...subject([c], 'Board being notched'), ...endAnnots(c, ['notch-at']),
     { key: 'notch-at', geo: { point: toWorld(c.placement, [at + length / 2, face === 'front' ? 0 : face === 'back' ? c.stock.width : c.stock.width / 2, face === 'bottom' ? 0 : face === 'top' ? c.stock.thickness : c.stock.thickness / 2]) }, label: 'Notch', note: `Cut into the ${FACES.find((f) => f[0] === face)![1].toLowerCase()} (shown red)`, role: 'waste', priority: 8, field: ['notch-face', 'notch-length', 'notch-depth', 'notch-apply'] }] : []),
-    [c, at, length, face]);
-  if (!c || !op) return <NeedSel what="board" />;
+    [c, waiting, at, length, face]);
+  if (!c || !op) return null; // the note above the form asks for a board
   return (
     <>
       <Field label="Cut into"><Select id="notch-face" value={face} onChange={setFace} options={FACES} /></Field>
@@ -681,15 +702,15 @@ function NotchForm() {
       <Field label="Notch length"><LengthInput id="notch-length" value={length} min={1e-6} onCommit={setLength} /></Field>
       <Field label="Notch depth"><LengthInput id="notch-depth" value={depth} min={1e-6} onCommit={setDepth} /></Field>
       <div className="row"><Toggle on={partial} onChange={setPartial}>Only part-way across</Toggle></div>
-      {partial && <><Field label="In from side"><LengthInput value={offset} onCommit={setOffset} /></Field><Field label="Notch width"><LengthInput value={size} min={1e-6} onCommit={setSize} /></Field></>}
-      <div className="row"><button type="button" className="btn primary" data-testid="notch-apply" onClick={() => applyOp(sel, op, 'Notch')}>Cut the notch</button></div>
+      {partial && <><Field label="In from side"><LengthInput id="notch-offset" value={offset} onCommit={setOffset} /></Field><Field label="Notch width"><LengthInput id="notch-width" value={size} min={1e-6} onCommit={setSize} /></Field></>}
+      <div className="row"><Go id="notch-apply" op="cut-notch" primary onClick={() => applyOp(sel, op, 'Notch')}>Cut the notch</Go></div>
       <PreviewNote />
     </>
   );
 }
 function HoleForm() {
   const sel = useSelected();
-  const c = sel[0];
+  const { c, waiting } = useBoard(sel);
   const [face, setFace] = useState<Face>('top');
   const [at, setAt] = useState(6);
   const [offset, setOffset] = useState<number | null>(null);
@@ -697,23 +718,23 @@ function HoleForm() {
   const [depth, setDepth] = useState<number | null>(null);
   const across = c ? (face === 'top' || face === 'bottom' ? c.stock.width : c.stock.thickness) : 0;
   const op: MachiningOpInput | null = c ? { type: 'hole', face, at, offset: offset ?? across / 2, diameter: dia, ...(depth !== null ? { depth } : {}) } : null;
-  useCutPreview(c, op);
+  useCutPreview(waiting ? undefined : c, op);
   useAnnots(() => {
-    if (!c) return [];
+    if (!c || waiting) return [];
     const o = offset ?? across / 2;
     const at3: Vec3 = face === 'top' ? [at, o, c.stock.thickness] : face === 'bottom' ? [at, o, 0] : face === 'front' ? [at, 0, o] : [at, c.stock.width, o];
     return [...subject([c], 'Board being drilled'), ...endAnnots(c, ['hole-at']),
       { key: 'hole', geo: { point: toWorld(c.placement, at3) }, label: 'Hole centre', note: `Drilled into the ${FACES.find((f) => f[0] === face)![1].toLowerCase()}`, role: 'requested', priority: 8, field: ['hole-at', 'hole-dia', 'hole-apply'] }];
-  }, [c, at, offset, across, face]);
-  if (!c || !op) return <NeedSel what="board" />;
+  }, [c, waiting, at, offset, across, face]);
+  if (!c || !op) return null; // the note above the form asks for a board
   return (
     <>
-      <Field label="Drill into"><Select value={face} onChange={(x) => { setFace(x); setOffset(null); }} options={FACES} /></Field>
+      <Field label="Drill into"><Select id="hole-face" value={face} onChange={(x) => { setFace(x); setOffset(null); }} options={FACES} /></Field>
       <Field label="From start end"><LengthInput id="hole-at" value={at} onCommit={setAt} /></Field>
-      <Field label="In from side"><LengthInput value={offset ?? across / 2} onCommit={setOffset} /></Field>
+      <Field label="In from side"><LengthInput id="hole-offset" value={offset ?? across / 2} onCommit={setOffset} /></Field>
       <Field label="Diameter"><LengthInput id="hole-dia" value={dia} min={1e-6} onCommit={setDia} /></Field>
-      <Field label="Depth"><OptLengthInput value={depth} placeholder="all the way through" onCommit={setDepth} /></Field>
-      <div className="row"><button type="button" className="btn primary" data-testid="hole-apply" onClick={() => applyOp(sel, op, 'Drill')}>Drill</button></div>
+      <Field label="Depth"><OptLengthInput id="hole-depth" value={depth} placeholder="all the way through" onCommit={setDepth} /></Field>
+      <div className="row"><Go id="hole-apply" op="cut-hole" primary onClick={() => applyOp(sel, op, 'Drill')}>Drill</Go></div>
       <PreviewNote />
     </>
   );
@@ -741,13 +762,12 @@ function CutRefForm() {
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sel, refId, index, nSeg, p.references]);
-  if (!sel.length) return <NeedSel what="board" />;
   return (
     <>
       <Field label="Cut along"><RefSelect id="cutref-ref" value={refId} onChange={(x) => { setRefId(x); setIndex(0); }} types={['line', 'plane', 'elevation', 'radial', 'rect', 'polygon', 'ngon', 'offset']} slot={{ label: 'Cut along', role: 'primary', auto: true, ...(nSeg > 1 ? { index, note: `Cutting line: number ${index + 1} of ${nSeg}` } : { note: 'Cutting line — the saw follows this' }) }} /></Field>
       {nSeg > 1 && <Field label="Which line"><CountInput id="cutref-index" value={index + 1} min={1} max={nSeg} onCommit={(x) => setIndex(x - 1)} /></Field>}
       <Field label="Keep"><Select id="cutref-keep" value={keep} onChange={setKeep} options={[['auto', 'The bigger part of each board'], ['1', 'The left side of the line'], ['-1', 'The right side of the line']] as const} /></Field>
-      <div className="row"><button type="button" className="btn primary" data-testid="cutref-apply" disabled={!refId} onClick={() => dispatch({ type: 'cutToReference', ids: sel.map((c) => c.id), refId, index, keep: keep === 'auto' ? 'auto' : (Number(keep) as 1 | -1) }, 'Cut to layout line')}>Cut {sel.length} board{sel.length === 1 ? '' : 's'} to the line</button></div>
+      <div className="row"><Go id="cutref-apply" op="cut-ref" primary also={refNeeded(p, refId, NEED_CUTREF)} onClick={() => dispatch({ type: 'cutToReference', ids: sel.map((c) => c.id), refId, index, keep: keep === 'auto' ? 'auto' : (Number(keep) as 1 | -1) }, 'Cut to layout line')}>Cut {sel.length || ''} board{sel.length === 1 ? '' : 's'} to the line</Go></div>
       <p className="hint">The cut is a plumb (vertical) cut straight down through the layout line, or along the plane. It stays tied to the line: move the line and the cut follows. "Left" and "right" are as seen walking from the line's first end to its second.</p>
     </>
   );
@@ -773,13 +793,12 @@ function BoundaryForm() {
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sel, refId, keep, p.references]);
-  if (!sel.length) return <NeedSel what="board" />;
   return (
     <>
       <Field label="Boundary"><RefSelect id="bound-ref" value={refId} onChange={setRefId} types={['circle', 'offset', 'rect', 'polygon', 'ngon']} slot={{ label: 'Boundary', role: 'primary', auto: true, note: 'Cutting boundary — boards are cut where they cross it' }} /></Field>
       <Field label="Keep what is"><Select id="bound-keep" value={keep} onChange={setKeep} options={[['outside', 'Outside the boundary'], ['inside', 'Inside the boundary']] as const} /></Field>
       <div className="row"><Toggle on={del} onChange={setDel}>Remove boards that are cut away completely</Toggle></div>
-      <div className="row"><button type="button" className="btn primary" data-testid="bound-apply" disabled={!refId} onClick={() => dispatch({ type: 'trimToBoundary', ids: sel.map((c) => c.id), refId, keep, deleteRemoved: del }, 'Trim to boundary')}>Trim {sel.length} board{sel.length === 1 ? '' : 's'}</button></div>
+      <div className="row"><Go id="bound-apply" op="cut-boundary" primary also={refNeeded(p, refId, NEED_BOUND)} onClick={() => dispatch({ type: 'trimToBoundary', ids: sel.map((c) => c.id), refId, keep, deleteRemoved: del }, 'Trim to boundary')}>Trim {sel.length || ''} board{sel.length === 1 ? '' : 's'}</Go></div>
       <p className="hint">Trims every selected board where it crosses the boundary — for example decking around a pool. A board cut into two by the boundary becomes two separate pieces. Curved cuts are true to within 0.005". The trim follows the boundary if its size changes.</p>
     </>
   );
@@ -803,16 +822,16 @@ function SplitForm() {
       { key: 'split-2', geo: { point: midOf(c, (x + c.stock.length) / 2) }, label: 'Second piece', note: 'Becomes a new piece', role: 'keep', priority: 6 }];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sel, c, at, miter, bevel, fmt]);
-  if (sel.length !== 1 || !c) return <p className="hint">Select one board to cut into two pieces.</p>;
+  if (!c) return null;
   const atVal = at ?? c.stock.length / 2;
   return (
     <>
       <Field label="Cut at"><LengthInput id="split-at" value={atVal} min={0} onCommit={setAt} title="From the start end, at the middle of the board" /></Field>
-      <Field label="Miter"><AngleInput value={miter} limit={89.9} onCommit={setMiter} /></Field>
-      <Field label="Bevel"><AngleInput value={bevel} limit={89.9} onCommit={setBevel} /></Field>
+      <Field label="Miter"><AngleInput id="split-miter" value={miter} limit={89.9} onCommit={setMiter} /></Field>
+      <Field label="Bevel"><AngleInput id="split-bevel" value={bevel} limit={89.9} onCommit={setBevel} /></Field>
       <div className="row">
-        <button type="button" className="btn primary" data-testid="split-apply" onClick={() => dispatch({ type: 'split', id: c.id, at: atVal, miter, bevel }, 'Cut in two')}>Cut in two</button>
-        <button type="button" className="btn" onClick={() => dispatch({ type: 'splitPieces', id: c.id }, 'Separate pieces')}>Separate loose pieces</button>
+        <Go id="split-apply" op="cut-split" primary also={splitProblem(c, atVal, fmt)} onClick={() => dispatch({ type: 'split', id: c.id, at: atVal, miter, bevel }, 'Cut in two')}>Cut in two</Go>
+        <Go id="split-loose" op="cut-split" title="For a board that a notch or cut has already left in more than one piece" onClick={() => dispatch({ type: 'splitPieces', id: c.id }, 'Separate pieces')}>Separate loose pieces</Go>
       </div>
       <p className="hint">Both pieces are kept. The first keeps its name; the second becomes a new piece that remembers where it came from. No saw-kerf allowance is taken.</p>
     </>
@@ -863,8 +882,8 @@ function MeasureForm({ angle }: { angle: boolean }) {
       )}
       {angle && deg !== null && <div className="readout" data-testid="measure-readout"><div><span>Angle at the corner</span><b>{deg.toFixed(2)}°</b></div><div><span>Supplement</span><span>{(180 - deg).toFixed(2)}°</span></div></div>}
       <div className="row">
-        <button type="button" className="btn" data-testid="measure-pin" disabled={pts.length < need} onClick={() => { dispatch({ type: 'pinMeasure', kind: angle ? 'angle' : 'distance', anchors: pts.map(toAnchor) }, 'Pin measurement'); setPts([]); }}>Pin this measurement</button>
-        <button type="button" className="btn" disabled={!pts.length} onClick={() => setPts([])}>Clear</button>
+        <Go id="measure-pin" also={rules.measurePoints(pts.length, need)} onClick={() => { dispatch({ type: 'pinMeasure', kind: angle ? 'angle' : 'distance', anchors: pts.map(toAnchor) }, 'Pin measurement'); setPts([]); }}>Pin this measurement</Go>
+        {pts.length > 0 && <button type="button" className="btn" data-testid="measure-clear" onClick={() => setPts([])}>Clear</button>}
       </div>
       <p className="hint">A pinned measurement stays on the drawing and follows the pieces it is attached to.</p>
       {two && (
@@ -944,7 +963,7 @@ export function ToolPanel() {
     <div className="toolcard" data-testid="toolcard">
       <div className="tc-head"><span>{title}</span><button type="button" className="btn small" data-testid="tool-done" onClick={() => setTool('select')}>Done</button></div>
       {/* a new epoch (a tutorial step being reset) starts the form again from its defaults */}
-      <Fragment key={epoch}>{body}</Fragment>
+      <Fragment key={epoch}><FormGuide key={tool} op={opOfTool(tool)}>{body}</FormGuide></Fragment>
     </div>
   );
 }
