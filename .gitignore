@@ -1,18 +1,75 @@
+# Dependencies and build output
 node_modules/
 dist/
 dist-portable/
-test-results/
-playwright-report/
-*.log
-.DS_Store
-# Private family material never belongs in this repository
-private/
-private-sources/
-*.zip
-*.heic
+release/
 src-tauri/target/
 src-tauri/gen/
-.env*
-scripts/_*
-release/
+*.tsbuildinfo
+.vite/
+
+# Test and tool output
+test-results/
+playwright-report/
+blob-report/
+coverage/
 build-log.txt
+*.log
+scripts/_*
+
+# Private family material never belongs in this repository.
+# Photographs, the original planning archive and family documents stay outside the project folder.
+private/
+private-sources/
+*-private-sources/
+archive/
+sources/
+photos/
+*.zip
+*.7z
+*.rar
+*.tar
+*.tar.gz
+*.tgz
+*.heic
+*.heif
+*.jpg
+*.jpeg
+*.tif
+*.tiff
+*.raw
+*.dng
+*.mov
+*.mp4
+*.pdf
+*.doc
+*.docx
+*.xls
+*.xlsx
+# Saved drawings may hold site measurements and notes; keep them out unless deliberately added
+*.timberwright
+
+# Credentials and local settings
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+id_rsa*
+id_ed25519*
+.npmrc
+.netrc
+credentials*.json
+.claude/
+
+# Git bundles and editor / system files
+*.bundle
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp
+*~
