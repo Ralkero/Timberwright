@@ -49,6 +49,20 @@ structure is sound or legal.
   is no snapping in it.
 - English and imperial-first. Millimetre entry and display work; there is no metric lumber table.
 
+## Tutorial
+
+- Tested by automation only. No first-time user, no Windows machine, no real touchpad, no display scaling above
+  100% has been tried.
+- The welcome window appears at every launch until it is dismissed with the tick box.
+- Lesson 10 cannot demonstrate **Save** or practise **Open**: both need the computer's own file window.
+- A single straight layout line cannot be offset (closed shapes only). Lesson 7 states this.
+- Trim to boundary records a cut only on boards the boundary crosses. If the boundary later grows to reach other
+  boards they are not trimmed automatically. Lesson 8 shows this and has the learner trim again.
+- No bending, kerfing or laminating of curved members. Lesson 8 states this.
+- Metric entry is not taught. Not tested with a screen reader. English only.
+- Progress is kept in the browser's storage for the address the program was opened from; the portable file and
+  the installed program keep separate progress. If storage is blocked, progress lasts for the session only.
+
 ## Files
 
 - Opened as a plain file (portable copy), Save downloads to the Downloads folder each time rather than writing back

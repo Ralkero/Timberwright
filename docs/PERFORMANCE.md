@@ -60,3 +60,33 @@ separation of the 64-bit model from 32-bit display meshes, three graphics preset
 
 Not built: worker-thread regeneration, per-piece frustum culling, level-of-detail meshes, partial buffer updates.
 See ROADMAP.md.
+
+## Tutorial: on versus off
+
+Measured 2026-12-23 with `npm run bench:tutorial` (raw figures in `benchmarks/tutorial.json`): Kristen's Deck,
+1366×768, the same software-rendering container as above. Same caution applies — these are not laptop numbers.
+
+| | Tutorial closed | Lesson open, piece outlined | After leaving the lesson |
+| --- | --- | --- | --- |
+| Frames drawn in 2 s while idle | 0 | 0 | 0 |
+| Long tasks while idle | 0 | 0 | 0 |
+| Orbit, average frame | 29.5 ms | 26.4 ms | 28.6 ms |
+| Orbit, 95th percentile | 31.8 ms | 28.2 ms | 31.1 ms |
+| Triangles | 31,970 | 28,466 | 31,970 |
+| JS heap | 10 MB | 12 MB | 12 MB |
+| Page elements | 194 | 304 | 148 |
+| Frame listeners | 0 | 2 | 0 |
+
+- The lesson-open column is **not** a like-for-like frame-time comparison: at that step the lesson has the decking
+  hidden, so there are fewer triangles and the frame is slightly quicker. What the table does show is that the
+  outline costs nothing measurable (one extra line object) and that frame time returns to the starting figure
+  afterwards. The orbit benchmark draws the 3D view directly and does not include repositioning the card.
+- Repositioning: a redraw plus the overlay re-measure completed within two display frames
+  (33.2 ms round trip at 60 Hz) — the overlay does not hold a frame back.
+- Starting a lesson (set the session aside, build the practice deck, draw): 342 ms. Leaving:
+  92 ms.
+- Idle cost is zero in all three states: no timer, no polling, no animation loop. The only animation is a CSS
+  pulse on the outline, switched off under "reduce motion".
+- No blur, no post-processing, no extra render pass, no network.
+- Size: application script 1,040 kB → 1,187 kB (+147 kB, about +40 kB compressed); stylesheet 12 kB → 19 kB;
+  portable `Timberwright.html` 2.70 MB → 2.86 MB.

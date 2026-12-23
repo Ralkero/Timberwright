@@ -47,6 +47,12 @@ On Windows, `Start-Timberwright.cmd` does the same by double-click.
 
 Needs Node.js 20 or newer (developed on Node 22).
 
+## Learning it
+
+The first time Timberwright starts it offers a guided tutorial: ten short lessons that run on the real program
+with a practice project, so nothing of your own is touched. Come back to them any time from **Help** in the top
+bar. **Help → What's this?** explains any button you click.
+
 ## What is in it
 
 - Lumber, posts, beams, joists, decking, footings and generic objects with nominal and actual sizes (editable lumber table).
@@ -71,6 +77,7 @@ Needs Node.js 20 or newer (developed on Node 22).
 | [Testing](docs/TESTING.md) | what the tests cover and the latest results |
 | [Architecture](docs/ARCHITECTURE.md) · [Geometry engine](docs/GEOMETRY_ENGINE.md) · [Measurement system](docs/MEASUREMENT_SYSTEM.md) · [Project format](docs/PROJECT_FORMAT.md) | how it is built |
 | [Development](docs/DEVELOPMENT.md) · [Roadmap](docs/ROADMAP.md) · [Changelog](CHANGELOG.md) | working on it |
+| [Tutorials](docs/TUTORIALS.md) | the built-in lessons: how they work and how to add one |
 
 ## Privacy
 

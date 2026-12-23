@@ -21,7 +21,25 @@ const pad = (r: Rect, n: number): Rect => ({ left: r.left - n, top: r.top - n, r
 const rectOf = (e: Element): Rect => { const b = e.getBoundingClientRect(); return { left: b.left, top: b.top, right: b.right, bottom: b.bottom }; };
 const same = (a: Measured, b: Measured) => JSON.stringify(a) === JSON.stringify(b);
 const q = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${CSS.escape(id)}"]`);
-const visible = (e: HTMLElement) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0; };
+/** On screen and not scrolled out of sight inside a scrolling list. */
+const visible = (e: HTMLElement) => {
+  const b = e.getBoundingClientRect();
+  if (b.width <= 0 || b.height <= 0 || b.bottom < 4 || b.right < 4 || b.top > window.innerHeight - 4 || b.left > window.innerWidth - 4) return false;
+  for (let n = e.parentElement; n && n !== document.body; n = n.parentElement) {
+    const o = getComputedStyle(n);
+    if (/(auto|scroll|hidden)/.test(o.overflowY + o.overflowX)) { const r = n.getBoundingClientRect(); if (b.bottom < r.top + 4 || b.top > r.bottom - 4 || b.right < r.left + 4 || b.left > r.right - 4) return false; }
+  }
+  return true;
+};
+/** Bring the first real control of a step into view if it is scrolled away inside a list or panel. */
+export function reveal(step: Step | null) {
+  for (const t of targetsOf(step)) {
+    if (!('ui' in t)) continue;
+    let id = ''; try { id = typeof t.ui === 'function' ? t.ui(makeCtx()) : t.ui; } catch { id = ''; }
+    const e = id ? q(id) : null;
+    if (e && e.getBoundingClientRect().width > 0) { if (!visible(e)) e.scrollIntoView({ block: 'center', inline: 'nearest' }); return; }
+  }
+}
 
 function measure(step: Step | null): Measured {
   const m: Measured = { holes: [], rings: [], dots: [], anchor: null, missing: null };
@@ -34,10 +52,19 @@ function measure(step: Step | null): Measured {
   let missed: string | null = null;
   for (const t of targetsOf(step)) {
     if ('ui' in t) {
-      const e = q(t.ui);
-      if (!e || !visible(e)) { missed ??= t.ui; continue; }
+      let id = ''; try { id = typeof t.ui === 'function' ? t.ui((c ??= makeCtx())) : t.ui; } catch { id = ''; }
+      const e = id ? q(id) : null;
+      if (!e || !visible(e)) { missed ??= id || 'control'; continue; }
       const r = pad(rectOf(e), 4);
-      m.holes.push(r); m.rings.push(r); m.anchor ??= r;
+      m.holes.push(r); m.rings.push(r);
+      if (!m.anchor) {
+        // A control inside a side panel: put the card beside the whole panel, level with the control,
+        // so it never covers the control's label or its neighbours in the same panel.
+        const side = e.closest<HTMLElement>('[data-testid="left-panel"], [data-testid="right-panel"], [data-testid="bottom-panel"]');
+        const pr = side && side !== e ? rectOf(side) : null;
+        if (pr && side!.dataset.testid === 'bottom-panel') m.anchor = { left: r.left, right: r.right, top: pr.top, bottom: pr.bottom };
+        else m.anchor = pr && pr.right - pr.left < window.innerWidth * 0.45 ? { left: pr.left, right: pr.right, top: r.top, bottom: r.bottom } : r;
+      }
     } else if ('area' in t) {
       if (hostRect) { m.holes.push(hostRect); m.anchor ??= hostRect; }
     } else if ('pieces' in t) {
@@ -122,7 +149,7 @@ export function placeCard(w: number, h: number, vw: number, vh: number, anchor: 
     const score = avoid.reduce((s, a) => s + overlap(r, a) / Math.max(1, Math.min(w * h, (a.right - a.left) * (a.bottom - a.top))), 0) * 1000 + c.cost;
     if (score < bestScore) { best = c; bestScore = score; }
   }
-  return { x: Math.round(best.x), y: Math.round(best.y), side: best.side };
+  return { x: Math.round(clampX(best.x)), y: Math.round(clampY(best.y)), side: best.side };
 }
 
 /** `**bold**` → <b>. */
@@ -170,14 +197,16 @@ function LessonOverlay() {
   const [more, setMore] = useState(false);
   useEffect(() => { const f = () => setWin({ w: window.innerWidth, h: window.innerHeight }); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); }, []);
   useLayoutEffect(() => { const e = card.current; if (e) { const w = e.offsetWidth, h = e.offsetHeight; if (w !== size.w || h !== size.h) setSize({ w, h }); } });
-  useEffect(() => { setMore(false); card.current?.querySelector<HTMLElement>('[data-autofocus]')?.focus({ preventScroll: true }); }, [t.step, t.lessonId]);
+  useEffect(() => { setMore(false); }, [t.step, t.lessonId]);
+  useEffect(() => { if (!t.busy) card.current?.querySelector<HTMLElement>('[data-autofocus]')?.focus({ preventScroll: true }); }, [t.step, t.lessonId, t.busy]);
+  useEffect(() => { const id = window.setTimeout(() => reveal(currentStep()), 120); return () => clearTimeout(id); }, [t.step, t.lessonId]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && more) setMore(false); };
     window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey);
   }, [more]);
   if (!lesson || !step) return null;
   const total = lesson.steps.length;
-  const pos = placeCard(size.w, size.h, win.w, win.h, m.anchor, m.rings, step.place);
+  const pos = placeCard(size.w, size.h, win.w, win.h, m.anchor, [...m.rings, ...m.dots.map((d) => ({ left: d.x - 22, top: d.y - 34, right: d.x + 22, bottom: d.y + 22 }))], step.place);
   const holes = m.holes;
   const path = `M0 0H${win.w}V${win.h}H0Z` + holes.map((r) => `M${r.left} ${r.top}V${r.bottom}H${r.right}V${r.top}Z`).join('');
   const isInfo = !step.done;
@@ -194,7 +223,7 @@ function LessonOverlay() {
       <svg className="tut-dim" width={win.w} height={win.h} aria-hidden="true" data-testid="tut-dim"><path d={path} fillRule="evenodd" /></svg>
       {m.rings.map((r, i) => <div key={i} className={`tut-ring${done ? ' ok' : ''}`} data-testid="tut-ring" style={{ left: r.left, top: r.top, width: r.right - r.left, height: r.bottom - r.top }} />)}
       {m.dots.map((d, i) => <div key={i} className="tut-dot" data-testid="tut-dot" style={{ left: d.x, top: d.y }}><span>{m.dots.length > 1 ? i + 1 : ''}</span></div>)}
-      <div ref={card} className="tut-card" role="dialog" aria-modal="false" aria-labelledby="tut-title" data-testid="tut-card" data-step={step.id} data-status={t.status} data-result={t.result ?? ''} data-side={pos.side ?? 'free'} style={{ left: pos.x, top: pos.y, width: Math.min(CARD_W, win.w - 20) }}>
+      <div ref={card} className="tut-card" role="dialog" aria-modal="false" aria-labelledby="tut-title" data-testid="tut-card" data-step={step.id} data-status={t.status} data-result={t.result ?? ''} data-side={pos.side ?? 'free'} style={{ left: pos.x, top: pos.y, width: Math.min(step.cardWidth ?? CARD_W, win.w - 20) }}>
         {arrow && <i className="tut-arrow" style={arrow} aria-hidden="true" />}
         <div className="tut-head">
           <span className="tut-lesson" data-testid="tut-lesson">Lesson {lesson.number} · {lesson.title}</span>
@@ -208,7 +237,7 @@ function LessonOverlay() {
         <div aria-live="polite">
           {done && !isInfo && <p className="tut-ok" data-testid="tut-done">{t.result === 'shown' ? '✓ Shown for you. Try it yourself any time with “Reset this step”.' : '✓ Done — well done.'}</p>}
           {!done && t.note && <p className="tut-note" data-testid="tut-note"><b>Not quite.</b> {t.note}</p>}
-          {!done && m.missing && <p className="tut-note" data-testid="tut-missing">The control for this step is not on screen just now. <button type="button" className="btn small" data-testid="tut-bring" onClick={() => { try { step.require?.(makeCtx()); } catch { /* ignore */ } useApp.getState().set({ leftOpen: true, rightOpen: true }); }}>Take me to it</button></p>}
+          {!done && m.missing && <p className="tut-note" data-testid="tut-missing">The control for this step is not on screen just now. <button type="button" className="btn small" data-testid="tut-bring" onClick={() => { try { step.require?.(makeCtx()); } catch { /* ignore */ } useApp.getState().set({ leftOpen: true, rightOpen: true }); window.setTimeout(() => reveal(step), 80); }}>Take me to it</button></p>}
           {showHint && <p className="tut-hint" data-testid="tut-hint"><b>Tip:</b> {step.hint}</p>}
         </div>
         <div className="tut-nav">
@@ -351,42 +380,41 @@ function Complete() {
   );
 }
 
-/** "What's this?" — click any real control to read what it is for. The click is not passed on to the control. */
+/** "What's this?" — click any real control to read what it does. A clear sheet over the window takes the click,
+ *  so the control itself is never operated (and disabled controls can be asked about too). */
 function WhatsThis() {
-  const [hit, setHit] = useState<{ id: string; rect: Rect } | null>(null);
+  const [hit, setHit] = useState<{ id: string; rect: Rect; label: string } | null>(null);
   const [hover, setHover] = useState<Rect | null>(null);
-  const find = useCallback((e: Event) => {
-    let n = e.target as HTMLElement | null;
-    if (n?.closest('.tut-help')) return 'own' as const;
-    while (n && n !== document.body) { const id = n.getAttribute?.('data-testid'); if (id && helpFor(id)) return { id, rect: pad(rectOf(n), 3) }; n = n.parentElement; }
+  const find = useCallback((x: number, y: number) => {
+    for (const top of document.elementsFromPoint(x, y)) {
+      if ((top as HTMLElement).closest('.tut-root')) continue;
+      for (let n: HTMLElement | null = top as HTMLElement; n && n !== document.body; n = n.parentElement) {
+        const id = n.getAttribute('data-testid');
+        if (id && helpFor(id)) { const label = n.tagName === 'BUTTON' ? (n.childNodes[0]?.textContent ?? '').replace(/[▾↶↷«»]/g, '').trim() : ''; return { id, rect: pad(rectOf(n), 3), label: label.length > 1 && label.length < 34 ? label : '' }; }
+      }
+      break; // only the topmost real element counts
+    }
     return null;
   }, []);
   useEffect(() => {
-    const click = (e: MouseEvent) => { const f = find(e); if (f === 'own') return; e.preventDefault(); e.stopPropagation(); setHit(f); };
-    const block = (e: Event) => { if (find(e) !== 'own') { e.preventDefault(); e.stopPropagation(); } };
-    const move = (e: MouseEvent) => { const f = find(e); setHover(f && f !== 'own' ? f.rect : null); };
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setHelpMode(false); } };
-    document.addEventListener('click', click, true); document.addEventListener('pointerdown', block, true); document.addEventListener('mousedown', block, true); document.addEventListener('dblclick', block, true);
-    document.addEventListener('mousemove', move, true); window.addEventListener('keydown', key, true);
-    document.body.classList.add('tut-helping');
-    return () => {
-      document.removeEventListener('click', click, true); document.removeEventListener('pointerdown', block, true); document.removeEventListener('mousedown', block, true); document.removeEventListener('dblclick', block, true);
-      document.removeEventListener('mousemove', move, true); window.removeEventListener('keydown', key, true); document.body.classList.remove('tut-helping');
-    };
-  }, [find]);
+    window.addEventListener('keydown', key, true);
+    return () => window.removeEventListener('keydown', key, true);
+  }, []);
   const h = hit ? helpFor(hit.id) : null;
   const lesson = h?.lesson ? lessonById(h.lesson) : null;
   const pos = hit ? placeCard(340, 250, window.innerWidth, window.innerHeight, hit.rect, [hit.rect], 'auto') : null;
   const r = hit?.rect ?? hover;
   return (
     <>
+      <div className="tut-catch" data-testid="help-sheet" onClick={(e) => setHit(find(e.clientX, e.clientY))} onMouseMove={(e) => { const f = find(e.clientX, e.clientY); setHover(f ? f.rect : null); }} />
       {r && <div className="tut-ring help" style={{ left: r.left, top: r.top, width: r.right - r.left, height: r.bottom - r.top }} />}
-      <div className="tut-help tut-help-bar" data-testid="help-bar" role="status">
+      <div className="tut-help-bar" data-testid="help-bar" role="status">
         <b>What’s this?</b> Click any button, box or panel to read what it does. <button type="button" className="btn small" data-testid="help-done" onClick={() => setHelpMode(false)}>Done (Esc)</button>
       </div>
       {hit && h && pos && (
-        <div className="tut-help tut-card tut-help-card" role="dialog" aria-label={h.name} data-testid="help-card" style={{ left: pos.x, top: pos.y, width: 340 }}>
-          <h2>{h.name}</h2>
+        <div className="tut-card tut-help-card" role="dialog" aria-label={hit.label || h.name} data-testid="help-card" style={{ left: pos.x, top: pos.y, width: 340 }}>
+          <h2>{hit.label || h.name}</h2>
           <p className="tut-body">{h.what}</p>
           {h.when && <p className="tut-body"><b>Use it when:</b> {h.when}</p>}
           {h.applies && <p className="tut-body"><b>Works on:</b> {h.applies}</p>}

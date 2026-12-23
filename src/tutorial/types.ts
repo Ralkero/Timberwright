@@ -14,7 +14,7 @@ export type StepKind =
 
 /** Something to point at. `ui` values are the stable `data-testid` names of real controls. */
 export type Target =
-  | { ui: string }
+  | { ui: string | ((c: Ctx) => string) }
   | { pieces: (c: Ctx) => string[] }
   | { points: (c: Ctx) => Vec3[] }
   | { area: 'viewport' };
@@ -53,6 +53,8 @@ export interface Step {
   /** The single thing to do, shown as the call to action. Omit for a read-and-continue step. */
   action?: string;
   target?: Target | Target[];
+  /** A narrower card, in pixels, for the rare step where the normal one cannot fit beside its target. */
+  cardWidth?: number;
   /** Where the card should prefer to sit relative to the target. */
   place?: 'auto' | 'left' | 'right' | 'top' | 'bottom' | 'center';
   /** Put the application in the state this step needs (open a tab, show a panel). Must be safe to repeat. */

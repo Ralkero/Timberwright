@@ -180,7 +180,7 @@ function Dialogs({ dialog, onClose }: { dialog: string | null; onClose: () => vo
   if (pending) {
     const r = pending.result.report;
     return (
-      <div className="scrim" role="dialog" aria-modal="true" aria-label="Review change" data-testid="pending-dialog"><div className="dialog">
+      <div className="scrim" role="dialog" aria-modal="true" aria-label="Review change" data-testid="pending-dialog"><div className="dialog" data-testid="pending-box">
         <h2>Review before changing: {pending.label}</h2>
         <div className="body">
           <p>This change would update <b>{r.updated.length}</b> piece{r.updated.length === 1 ? '' : 's'}{r.created.length ? `, add ${r.created.length}` : ''}{r.removed.length ? `, remove ${r.removed.length}` : ''}.</p>

@@ -23,7 +23,7 @@ export const lesson4: Lesson = {
   limits: ['Timberwright works in feet, inches and fractions (or decimal inches). It does not take metric entry.', 'The tape measures between points you click. It does not add dimension lines to a printed drawing.'],
   steps: [
     info('intro', 'A tape that never sags', 'Three practice pieces: a board, a short post and a steel plate. First the tape, then typing sizes.', undefined, { place: 'center' }),
-    { id: 'tape', kind: 'button', title: 'Pick up the tape', body: 'The tape lives on the **Measure** tab.', action: 'Click **Measure**, then **Tape**.', target: [U('tool-measure'), U('tab-measure')], place: 'bottom',
+    { id: 'tape', kind: 'button', title: 'Pick up the tape', body: 'The tape is the **Distance** tool on the **Measure** tab.', action: 'Click **Measure**, then **Distance**.', target: [U('tool-measure'), U('tab-measure')], place: 'bottom',
       done: (c) => c.app.tool === 'measure', showMe: async (c) => { await openTool(c, 'Measure', 'measure'); } },
     { id: 'measure-board', kind: 'measure', title: 'Measure the board', body: 'Click one point, then another. As the pointer nears a corner it **snaps** to it and a marker shows what it found.', action: 'Click the two marked corners — one at each end of the board.', target: PTS(ENDS), place: 'top',
       require: (c) => { if (c.app.tool !== 'measure') c.app.setTool('measure'); },

@@ -20,6 +20,7 @@ Browser tests use Playwright's Chromium (`npx playwright install chromium` on a 
 | `npm run test:all` | all of the above |
 | `npm run bench` | benchmark; writes `docs/benchmarks/latest.json`. `-- --gpu` uses the real GPU, `-- --headed` shows the window |
 | `npm run screenshots` | rewrites `docs/screenshots/` |
+| `npm run screenshots:tutorial` / `npm run bench:tutorial` | tutorial screenshots; tutorial on/off measurement (`docs/benchmarks/tutorial.json`). Adding a lesson: [TUTORIALS.md](TUTORIALS.md) |
 | `npm run build` / `npm run package` | `dist/` / `release/Timberwright.html` |
 | `npm start` | build if needed, serve on 127.0.0.1:4173, open the browser |
 

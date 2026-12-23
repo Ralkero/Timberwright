@@ -13,6 +13,38 @@ use the internet.
 
 To see a finished example first: top bar → **Examples ▾** → *Kristen's Deck*, *Woodworking cuts* or *Circular walkway*.
 
+## 1a. The lessons
+
+The first time you start, a window offers **Start Guided Tutorial**, **Browse Lessons** or **Explore Timberwright**.
+None of it is compulsory. Tick **Don't show this introduction again** to stop it appearing.
+
+- Lessons run on the real program. The part to use is outlined, the rest is dimmed, and a card tells you one
+  thing to do. Do it, and the lesson moves on by itself.
+- Every lesson uses a **practice project**. Your own drawing — saved or not — is set aside and comes back exactly
+  as you left it, with its Undo history. The blue **Tutorial Practice** label in the top bar shows when you are
+  practising.
+- On every card: **Back**, **Show Me** (the program does the step while you watch), **Skip Step** and
+  **Exit Tutorial**. Under **More**: reset this step, restart the lesson, open the lesson list.
+- If you do something else by mistake the card says what happened and how to put it right. You cannot get stuck:
+  Skip and Exit always work.
+- **Help** in the top bar: start, resume, replay any lesson, reset progress, and **Save practice project as…** if
+  you want to keep what you built in a lesson.
+- **Help → What's this?** then click any button or box to read what it does. **Esc** to finish. Holding the mouse
+  still over a tool button shows a one-line reminder.
+
+| | Lesson | About |
+| --- | --- | --- |
+| 1 | Getting to know Timberwright | 3–5 min |
+| 2 | Moving around your project | 3–5 min |
+| 3 | Inspecting the deck | 4–6 min |
+| 4 | Measuring and typing sizes | 5–7 min |
+| 5 | Building your first assembly | 6–8 min |
+| 6 | Cutting and shaping lumber | 7–9 min |
+| 7 | Layout, spacing and patterns | 7–9 min |
+| 8 | A walkway around a round pool | 10–12 min |
+| 9 | Changing Kristen's Deck | 6–8 min |
+| 10 | Saving and managing your work | 4–6 min |
+
 ## 2. The screen
 
 ```

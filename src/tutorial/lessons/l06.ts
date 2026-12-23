@@ -29,7 +29,7 @@ export const lesson6: Lesson = {
   steps: [
     info('intro', 'Every cut is written on the board', 'Timberwright keeps the full stock length and a list of cuts made to it. Any cut can be changed, switched off or removed later — the board is never “used up”.', undefined, { place: 'center' }),
     pick('Board A'),
-    { id: 'crosscut', kind: 'button', title: 'The crosscut saw', body: 'One tool makes square cuts, miters and bevels.', action: 'Click **Cut**, then **Crosscut / miter**.', target: [U('tool-cut-cross'), U('tab-cut')], place: 'bottom', require: (c) => { if (!onlySel(c, 'Board A')) selectByName(c, 'Board A'); },
+    { id: 'crosscut', kind: 'button', title: 'The crosscut saw', body: 'One tool makes square cuts, miters and bevels.', action: 'Click **Cut**, then **Crosscut / miter / bevel**.', target: [U('tool-cut-cross'), U('tab-cut')], place: 'bottom', require: (c) => { if (!onlySel(c, 'Board A')) selectByName(c, 'Board A'); },
       done: (c) => c.app.tool === 'cut-cross', showMe: crossOpen('Board A') },
     { id: 'cut-at', kind: 'entry', title: 'Where to cut', body: 'Distances are measured along the board from its **start end**. Board A is 8 ft long.', action: "Type **7'** in **Cut at** and press **Enter**.", target: U('cut-at'), place: 'left', require: needCross('Board A'),
       done: (c) => near(lengthIn(c, 'cut-at') ?? 0, 84, 1e-6) && c.typed('cut-at') !== null, showMe: async () => { await typeIn('cut-at', "7'"); } },
@@ -39,7 +39,7 @@ export const lesson6: Lesson = {
       wrong: (c) => { const o = cross(c, 'Board A')[0]; return o ? `That cut is at ${c.text('prop-finished') ?? 'another place'}. Press Undo, type 7' in Cut at, and cut again.` : null; },
       showMe: async () => { await typeIn('cut-at', "7'"); await typeIn('cut-miter', '0'); await typeIn('cut-bevel', '0'); await press('cut-apply'); } },
     { ...pick('Board B'), require: selectTool },
-    { id: 'miter', kind: 'machining', title: 'A 45° miter', body: 'A **miter** angles the cut across the wide face — the saw swings on its table.', figure: 'miter', action: 'Open **Crosscut / miter**, set **Miter** to **45**, press **Enter**, then **Make the cut**.', target: [U('cut-miter'), U('cut-apply'), U('tool-cut-cross')], place: 'left',
+    { id: 'miter', kind: 'machining', title: 'A 45° miter', body: 'A **miter** angles the cut across the wide face — the saw swings on its table.', figure: 'miter', action: 'Open **Crosscut / miter / bevel**, set **Miter** to **45**, press **Enter**, then **Make the cut**.', target: [U('cut-miter'), U('cut-apply'), U('tool-cut-cross')], place: 'left',
       require: (c) => { panels(c); if (!onlySel(c, 'Board B')) selectByName(c, 'Board B'); if (c.app.ribbon !== 'Cut') c.app.set({ ribbon: 'Cut' }); },
       done: angled('Board B', 45, 0), wrong: wrongAngle('Board B', 45, 0),
       showMe: async (c) => { await crossOpen('Board B')(c); await typeIn('cut-miter', '45'); await typeIn('cut-bevel', '0'); await press('cut-apply'); } },

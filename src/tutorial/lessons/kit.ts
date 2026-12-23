@@ -1,6 +1,6 @@
 /** Small shared helpers for writing lessons: targets, predicates over real state, and demonstration actions. */
 import { worldAabb } from '../../core/geometry/bounds';
-import { resolveRef } from '../../core/geometry/reference';
+import { keyPoints, resolveRef } from '../../core/geometry/reference';
 import { evaluate, kernelReady } from '../../core/geometry/solid';
 import type { Vec3 } from '../../core/math';
 import type { Component, Reference } from '../../core/model/types';
@@ -11,7 +11,7 @@ import { reducedMotion } from '../engine';
 import type { CameraPose, Ctx, Step, Target } from '../types';
 
 // ── targets ──
-export const U = (id: string): Target => ({ ui: id });
+export const U = (id: string | ((c: Ctx) => string)): Target => ({ ui: id });
 export const P = (...names: string[]): Target => ({ pieces: (c) => names.map((n) => c.named(n)?.id).filter((x): x is string => !!x) });
 export const PM = (key: string): Target => ({ pieces: (c) => { const v = c.memo[key]; return Array.isArray(v) ? (v as string[]).filter((id) => c.project.components[id]) : typeof v === 'string' && c.project.components[v] ? [v] : []; } });
 export const PTS = (fn: (c: Ctx) => Vec3[]): Target => ({ points: fn });
@@ -63,6 +63,7 @@ export async function press(id: string): Promise<boolean> { const e = el(id); if
 /** Type into a real box and press Enter, as a person would. */
 export async function typeIn(id: string, text: string): Promise<boolean> {
   const i = el(id) as HTMLInputElement | null; if (!i) return false;
+  i.focus({ preventScroll: true });
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(i, text);
   i.dispatchEvent(new Event('input', { bubbles: true }));
   await tick();
@@ -97,3 +98,11 @@ export const lookAt = (names: string[], dir?: Vec3) => (c: Ctx): CameraPose | nu
 
 /** An informational step. */
 export const info = (id: string, title: string, body: string, target?: Step['target'], extra: Partial<Step> = {}): Step => ({ id, kind: 'info', title, body, ...(target ? { target } : {}), ...extra });
+
+/** Answer a "click a point" request with a layout point, exactly as a snapped click on it would. */
+export async function pickRefPoint(c: Ctx, refId: string, index: number) {
+  const pt = keyPoints(resolveRef(c.project, refId))[index]; if (!pt) return;
+  await pickAt(c, pt, { kind: 'reference', label: 'End / corner of layout line', refPoint: { refId, index }, refId });
+}
+export const refPoint = (c: Ctx, refId: string, index: number): Vec3 | null => keyPoints(resolveRef(c.project, refId))[index] ?? null;
+export const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));

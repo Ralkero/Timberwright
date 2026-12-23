@@ -153,7 +153,8 @@ function complete(result: StepResult, live: boolean) {
   useTutor.setState({ status: 'done', result, note: null });
   record(result);
   clearTimeout(rt.advance);
-  if (live) { const token = rt.token; rt.advance = window.setTimeout(() => { if (token === rt.token && useTutor.getState().status === 'done') next(); }, 1400); }
+  // A step the learner did moves on by itself; a demonstration waits for Next so it can be read (or tried again).
+  if (live && result === 'done') { const token = rt.token; rt.advance = window.setTimeout(() => { if (token === rt.token && useTutor.getState().status === 'done') next(); }, 1400); }
 }
 
 function attach() {
@@ -226,10 +227,18 @@ function enterStep(index: number, opts: { fresh?: boolean } = {}) {
     captureBase(); captureEntry();
     const s = currentStep();
     // already satisfied on arrival (the learner got ahead, or came Back): show it as done, do not rush on
-    if (s?.done) { let ok = false; try { ok = s.done(makeCtx()); } catch { ok = false; } if (ok) complete('done', false); }
+    if (s?.done) {
+      let ok = false; try { ok = s.done(makeCtx()); } catch { ok = false; }
+      if (ok) {
+        // Coming Back to a step never upgrades how it was first completed (skipped or shown stays so).
+        const t2 = useTutor.getState(); const before = t2.lessonId ? t2.progress[t2.lessonId]?.results[s.id] : undefined;
+        if (before) useTutor.setState({ status: 'done', result: before, note: null }); else complete(t2.assisted ? 'shown' : 'done', false);
+      }
+    }
     schedule();
   };
-  if (moved) rt.settle = window.setTimeout(settle, 480); else settle();
+  // while the camera glides to the target the step is not yet live (its buttons wait)
+  if (moved) { useTutor.setState({ busy: true }); rt.settle = window.setTimeout(() => { if (token === rt.token) useTutor.setState({ busy: false }); settle(); }, 480); } else settle();
 }
 
 // ───────────────────────── actions ─────────────────────────

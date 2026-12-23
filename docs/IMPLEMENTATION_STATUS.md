@@ -105,3 +105,20 @@ Everything was verified in a Linux container with software rendering. Nothing wa
 | `npm start` launcher | Run on Linux |
 | Windows `.cmd`, PowerShell 7 build script with progress, Windows workflow | Written, never run |
 | Desktop installer | Not built |
+
+## Tutorial and onboarding (added 2026-12-23, unreleased)
+
+| Item | Status |
+| --- | --- |
+| Overlay on the real interface (dim, outline, pointer, card, auto-reposition) | Done; tested at 1366×768 and 1920×1080 |
+| Welcome window, remembered choice | Done |
+| Lesson list with time, progress and completion | Done |
+| Start / resume / replay / skip / back / reset step / restart lesson / reset progress / exit | Done |
+| Practice sandbox with full restore; autosave and recovery protected; save practice copy | Done |
+| Validation from real state for all 16 step kinds | Done |
+| Wrong-action guidance, hints after repeated tries, missing-target recovery | Done |
+| 3D highlighting of pieces and points, camera assist, reduced motion | Done |
+| Lessons 1–10 | All written; each walked end to end by test; lessons 1, 2, 4, 8 fully by hand, 3, 6, 9 largely by hand |
+| Lessons 5, 7, 10 | Completed in tests through Show Me only (every step's check passes on the real result); not yet driven by hand in a test |
+| "What's this?" help and tooltips | Done (about 100 controls) |
+| Trial by a real first-time user; Windows; touchpad; high display scaling; screen reader | **Not done** |

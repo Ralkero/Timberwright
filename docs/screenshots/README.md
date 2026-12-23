@@ -22,3 +22,26 @@ information. Kristen's Deck is a preliminary model; see `../SOURCE_RECONCILIATIO
 Also here: front, rear, pool-side and isometric views (04–06, 08), the three levels (09), the far side of the walkway
 (10), the existing deck and stairs (11), display modes by status / by type / x-ray / edges (14–17), section cut (18),
 model checks (21), performance panel (22), the cuts example (30) and the measure tool (43).
+
+## Tutorial (captured with `npm run screenshots:tutorial`)
+
+Each is the real application with the tutorial running over it.
+
+| Subject | File |
+| --- | --- |
+| Welcome window | [50](50-tutorial-welcome.png) |
+| Lesson list | [51](51-tutorial-lesson-browser.png) |
+| Toolbar spotlight | [52](52-tutorial-toolbar-spotlight.png) |
+| Left panel guidance | [53](53-tutorial-left-panel.png) |
+| Details panel guidance | [54](54-tutorial-details-panel.png) |
+| Camera instructions | [55](55-tutorial-camera-instructions.png) |
+| Highlighted piece in the 3D view | [56](56-tutorial-highlighted-piece.png) |
+| Guided measuring between two marked points | [57](57-tutorial-measure-points.png) |
+| Guided dimension entry | [58](58-tutorial-dimension-entry.png) |
+| Guided board placement | [59](59-tutorial-board-placement.png) |
+| Guided angled cut | [60](60-tutorial-angled-cut.png) |
+| Circular walkway exercise | [61](61-tutorial-pool-walkway-fit-rim.png), [62](62-tutorial-pool-walkway-trim.png), [63](63-tutorial-pool-walkway-after-resize.png) |
+| Reviewing a change before it is applied | [64](64-tutorial-review-change.png) |
+| Lesson complete (done with Show Me — and says so) | [65](65-tutorial-lesson-complete.png) |
+| "What's this?" help | [66](66-whats-this-help.png) |
+| 1920×1080 | [67](67-tutorial-1920x1080.png) |

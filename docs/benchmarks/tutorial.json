@@ -1,0 +1,44 @@
+{
+  "date": "2026-12-23",
+  "scene": "Kristen's Deck (709 pieces), 1366×768, software WebGL (SwiftShader)",
+  "tutorialClosed": {
+    "idleFramesIn2s": 0,
+    "idleLongTasks": 0,
+    "orbitAvgMs": 29.5,
+    "orbitP95Ms": 31.8,
+    "fps": 34,
+    "triangles": 31970,
+    "heapMB": 10,
+    "domNodes": 194,
+    "frameListeners": 0
+  },
+  "lessonOpenWithHighlight": {
+    "idleFramesIn2s": 0,
+    "idleLongTasks": 0,
+    "orbitAvgMs": 26.4,
+    "orbitP95Ms": 28.2,
+    "fps": 38,
+    "triangles": 28466,
+    "heapMB": 12,
+    "domNodes": 304,
+    "frameListeners": 2
+  },
+  "afterLeavingLesson": {
+    "idleFramesIn2s": 0,
+    "idleLongTasks": 0,
+    "orbitAvgMs": 28.6,
+    "orbitP95Ms": 31.1,
+    "fps": 35,
+    "triangles": 31970,
+    "heapMB": 12,
+    "domNodes": 148,
+    "frameListeners": 0
+  },
+  "enterLessonMs": 342,
+  "leaveLessonMs": 92,
+  "renderPlusOverlayRoundTripMs": 33.2,
+  "bundle": {
+    "jsBytes": 1186847,
+    "cssBytes": 19272
+  }
+}
