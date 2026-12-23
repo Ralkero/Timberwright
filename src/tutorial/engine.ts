@@ -1,0 +1,340 @@
+/**
+ * Tutorial engine: a small state machine that walks a lesson's steps, watches the real application for the
+ * requested result, and keeps progress. It observes — it never drives the construction model itself except
+ * through a step's own `require` / `showMe`, which use the same store actions as the interface.
+ *
+ * Nothing here runs while no lesson is open: every listener is attached in `attach()` and released in `detach()`.
+ */
+import { create } from 'zustand';
+import type { Vec3 } from '../core/math';
+import { viewportRef } from '../render/viewport';
+import { useApp, type AppState } from '../state/store';
+import { enterPractice, isPracticing, leavePractice } from './sandbox';
+import type { Ctx, Lesson, LessonProgress, Step, StepResult, Target } from './types';
+
+export type Screen = 'none' | 'welcome' | 'browser' | 'lesson' | 'complete';
+interface Saved { progress: Record<string, LessonProgress>; introDismissed: boolean; last: string | null }
+const KEY = 'timberwright.tutorial.v1';
+let memoryStore: Saved | null = null; // used when the browser refuses local storage
+function load(): Saved {
+  try { const t = localStorage.getItem(KEY); if (t) { const s = JSON.parse(t) as Saved; if (s && typeof s === 'object' && s.progress) return { progress: s.progress, introDismissed: !!s.introDismissed, last: s.last ?? null }; } } catch { /* fall through */ }
+  return memoryStore ?? { progress: {}, introDismissed: false, last: null };
+}
+function save(s: Saved) { memoryStore = s; try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* kept in memory for this sitting */ } }
+
+export interface TutorState {
+  screen: Screen;
+  lessonId: string | null;
+  step: number;
+  status: 'active' | 'done';
+  /** How the current step was completed (set when status becomes 'done'). */
+  result: StepResult | null;
+  /** Short correction shown when the learner did something else. */
+  note: string | null;
+  tries: number;
+  /** A demonstration is running or has run for this step. */
+  assisted: boolean;
+  busy: boolean;
+  /** "What's this?" mode. */
+  help: boolean;
+  progress: Record<string, LessonProgress>;
+  introDismissed: boolean;
+  last: string | null;
+}
+const saved = load();
+export const useTutor = create<TutorState>(() => ({
+  screen: 'none', lessonId: null, step: 0, status: 'active', result: null, note: null, tries: 0, assisted: false, busy: false, help: false,
+  progress: saved.progress, introDismissed: saved.introDismissed, last: saved.last,
+}));
+const persist = () => { const s = useTutor.getState(); save({ progress: s.progress, introDismissed: s.introDismissed, last: s.last }); };
+
+let LESSONS: Lesson[] = [];
+export function registerLessons(list: Lesson[]) { LESSONS = [...list].sort((a, b) => a.number - b.number); }
+export const lessons = () => LESSONS;
+export const lessonById = (id: string | null) => LESSONS.find((l) => l.id === id) ?? null;
+export const currentLesson = () => lessonById(useTutor.getState().lessonId);
+export const currentStep = (): Step | null => currentLesson()?.steps[useTutor.getState().step] ?? null;
+export const targetsOf = (s: Step | null): Target[] => (!s?.target ? [] : Array.isArray(s.target) ? s.target : [s.target]);
+export const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ───────────────────────── run-time (not reactive) ─────────────────────────
+type Entry = Pick<AppState, 'history' | 'project' | 'selection' | 'selectedRef' | 'tool' | 'ribbon' | 'displayMode' | 'isolate' | 'bottomTab' | 'leftOpen' | 'rightOpen' | 'ortho' | 'section'> & { camera: Ctx['base']['camera'] };
+const rt = {
+  base: null as Ctx['base'] | null,
+  entry: null as Entry | null,
+  clicked: new Set<string>(),
+  typed: new Map<string, string>(),
+  memo: {} as Record<string, unknown>,
+  unsub: [] as (() => void)[],
+  raf: 0, advance: 0, settle: 0,
+  token: 0,
+};
+const norm = (a: Vec3): Vec3 => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+
+export function makeCtx(): Ctx {
+  const app = useApp.getState();
+  const vp = viewportRef.current;
+  const base = rt.base ?? { project: app.project, selection: app.selection, camera: vp?.cameraState() ?? null, past: app.history.past.length, future: app.history.future.length, tool: app.tool, ribbon: app.ribbon };
+  const now = vp?.cameraState() ?? null;
+  let cam: Ctx['cam'] = { turnedDeg: 0, panned: 0, zoom: 1, dir: null, ortho: app.ortho };
+  if (now) {
+    const d1 = sub(now.position, now.target), dir = norm(d1);
+    cam = { ...cam, dir };
+    if (base.camera) {
+      const d0 = sub(base.camera.position, base.camera.target), n0 = norm(d0);
+      const dot = Math.max(-1, Math.min(1, n0[0] * dir[0] + n0[1] * dir[1] + n0[2] * dir[2]));
+      const l0 = Math.hypot(...d0) || 1, l1 = Math.hypot(...d1) || 1;
+      const zoom = now.ortho ? (base.camera.ortho ? (vp!.cameraState().zoom || 1) / ((base as { zoom0?: number }).zoom0 || 1) : 1) : l0 / l1;
+      cam = { turnedDeg: (Math.acos(dot) * 180) / Math.PI, panned: Math.hypot(...sub(now.target, base.camera.target)), zoom, dir, ortho: app.ortho };
+    }
+  }
+  const all = () => Object.values(app.project.components);
+  return {
+    app, project: app.project, vp, base, cam, memo: rt.memo,
+    typed: (id) => rt.typed.get(id) ?? null,
+    clicked: (id) => (typeof id === 'string' ? rt.clicked.has(id) : [...rt.clicked].some((c) => id.test(c))),
+    text: (id) => { const el = document.querySelector<HTMLElement>(`[data-testid="${id}"]`); if (!el) return null; return el instanceof HTMLInputElement || el instanceof HTMLSelectElement ? el.value : (el.textContent ?? ''); },
+    named: (name) => all().find((c) => c.name === name),
+    pieces: (test) => (test ? all().filter(test) : all()),
+    selected: () => app.selection.map((id) => app.project.components[id]).filter((c): c is NonNullable<typeof c> => !!c),
+  };
+}
+
+function captureBase() {
+  const app = useApp.getState(), vp = viewportRef.current;
+  const camera = vp?.cameraState() ?? null;
+  rt.base = { project: app.project, selection: app.selection, camera, past: app.history.past.length, future: app.history.future.length, tool: app.tool, ribbon: app.ribbon, ...(camera ? { zoom0: camera.zoom } : {}) } as Ctx['base'];
+  rt.clicked.clear(); rt.typed.clear();
+}
+function captureEntry() {
+  const s = useApp.getState();
+  rt.entry = { history: s.history, project: s.project, selection: s.selection, selectedRef: s.selectedRef, tool: s.tool, ribbon: s.ribbon, displayMode: s.displayMode, isolate: s.isolate, bottomTab: s.bottomTab, leftOpen: s.leftOpen, rightOpen: s.rightOpen, ortho: s.ortho, section: s.section, camera: viewportRef.current?.cameraState() ?? null };
+}
+
+function guideIds(step: Step | null, c: Ctx): string[] {
+  const ids: string[] = [];
+  for (const t of targetsOf(step)) if ('pieces' in t) { try { ids.push(...t.pieces(c)); } catch { /* target not available yet */ } }
+  return ids;
+}
+
+/** Look at the application and decide whether the current step is finished. Cheap; called only after real events. */
+function evaluate() {
+  const t = useTutor.getState();
+  if (t.screen !== 'lesson') return;
+  const step = currentStep();
+  if (!step) return;
+  const c = makeCtx();
+  viewportRef.current?.setGuide(guideIds(step, c));
+  if (t.status !== 'active' || !step.done || !rt.base || t.busy) return;
+  let ok = false;
+  try { ok = step.done(c); } catch { ok = false; }
+  if (ok) { complete(t.assisted ? 'shown' : 'done', true); return; }
+  let note: string | null = null;
+  const acted = c.project !== rt.base.project || c.app.selection !== rt.base.selection || c.app.tool !== rt.base.tool || c.app.ribbon !== rt.base.ribbon || rt.clicked.size > 0 || rt.typed.size > 0 || c.cam.turnedDeg > 1;
+  if (acted) { try { note = step.wrong?.(c) ?? null; } catch { note = null; } }
+  if (note !== t.note) useTutor.setState({ note, tries: note ? t.tries + 1 : t.tries });
+}
+export function schedule() {
+  if (rt.raf) return;
+  rt.raf = requestAnimationFrame(() => { rt.raf = 0; evaluate(); });
+}
+
+function record(result: StepResult) {
+  const t = useTutor.getState(); const lesson = currentLesson(); const step = currentStep();
+  if (!lesson || !step) return;
+  const prev = t.progress[lesson.id] ?? { step: 0, completed: false, results: {} };
+  // an unaided "done" is never downgraded by a later replay with help
+  const keep = prev.results[step.id] === 'done' && result !== 'done' ? 'done' : result;
+  useTutor.setState({ progress: { ...t.progress, [lesson.id]: { ...prev, step: t.step, results: { ...prev.results, [step.id]: keep } } } });
+  persist();
+}
+function complete(result: StepResult, live: boolean) {
+  useTutor.setState({ status: 'done', result, note: null });
+  record(result);
+  clearTimeout(rt.advance);
+  if (live) { const token = rt.token; rt.advance = window.setTimeout(() => { if (token === rt.token && useTutor.getState().status === 'done') next(); }, 1400); }
+}
+
+function attach() {
+  detach();
+  const onClick = (e: Event) => {
+    const el = (e.target as HTMLElement | null)?.closest?.('[data-testid]');
+    const id = el?.getAttribute('data-testid');
+    if (id && !id.startsWith('tut-')) rt.clicked.add(id);
+    schedule();
+  };
+  const onInput = () => schedule();
+  const onType = (e: Event) => { const el = e.target as HTMLInputElement | null; const id = el?.getAttribute?.('data-testid'); if (id && typeof el!.value === 'string') rt.typed.set(id, el!.value); };
+  document.addEventListener('input', onType, true);
+  rt.unsub.push(() => document.removeEventListener('input', onType, true));
+  const onKeyDown = (e: KeyboardEvent) => { if (!e.ctrlKey && !e.metaKey && e.key.length === 1) rt.clicked.add(`key:${e.key.toLowerCase()}`); };
+  document.addEventListener('keydown', onKeyDown, true);
+  rt.unsub.push(() => document.removeEventListener('keydown', onKeyDown, true));
+  document.addEventListener('click', onClick, true);
+  document.addEventListener('change', onInput, true);
+  document.addEventListener('keyup', onInput, true);
+  rt.unsub.push(() => { document.removeEventListener('click', onClick, true); document.removeEventListener('change', onInput, true); document.removeEventListener('keyup', onInput, true); });
+  rt.unsub.push(useApp.subscribe(schedule));
+  const vp = viewportRef.current;
+  if (vp) rt.unsub.push(vp.onFrame(schedule));
+}
+function detach() {
+  for (const u of rt.unsub) u();
+  rt.unsub = [];
+  cancelAnimationFrame(rt.raf); rt.raf = 0;
+  clearTimeout(rt.advance); clearTimeout(rt.settle);
+  rt.base = null; rt.entry = null; rt.clicked.clear(); rt.typed.clear();
+  viewportRef.current?.setGuide([]);
+}
+
+function pieceTargetsVisible(step: Step, c: Ctx): boolean {
+  const vp = c.vp; if (!vp) return true;
+  const ids = guideIds(step, c); if (!ids.length) return true;
+  const r = vp.screenRectOf(ids.filter((id) => vp.isDrawn(id)));
+  const host = document.querySelector('[data-testid="viewport"]')?.getBoundingClientRect();
+  if (!r || !host) return false;
+  const w = r.right - r.left, h = r.bottom - r.top;
+  const inside = r.left >= host.left && r.right <= host.right && r.top >= host.top && r.bottom <= host.bottom;
+  return inside && Math.max(w, h) >= 28; // on screen and big enough to click
+}
+
+function enterStep(index: number, opts: { fresh?: boolean } = {}) {
+  const lesson = currentLesson(); if (!lesson) return;
+  const i = Math.max(0, Math.min(lesson.steps.length - 1, index));
+  const step = lesson.steps[i]!;
+  rt.token++;
+  clearTimeout(rt.advance); clearTimeout(rt.settle);
+  rt.base = null;
+  const t = useTutor.getState();
+  const prev = t.progress[lesson.id] ?? { step: 0, completed: false, results: {} };
+  useTutor.setState({ step: i, status: 'active', result: null, note: null, tries: 0, assisted: false, busy: false, last: lesson.id, progress: { ...t.progress, [lesson.id]: { ...prev, step: i } } });
+  persist();
+  try { step.require?.(makeCtx()); } catch { /* a missing target is reported by the overlay */ }
+  if (opts.fresh !== false) { try { step.enter?.(makeCtx()); } catch { /* ignore */ } }
+  const vp = viewportRef.current;
+  let moved = false;
+  if (vp) {
+    const c = makeCtx();
+    let pose = null;
+    try { pose = step.camera?.(c) ?? null; } catch { pose = null; }
+    if (pose && !(guideIds(step, c).length && pieceTargetsVisible(step, c))) { vp.moveCamera(pose.position, pose.target, reducedMotion()); moved = !reducedMotion(); }
+  }
+  const token = rt.token;
+  const settle = () => {
+    if (token !== rt.token) return;
+    captureBase(); captureEntry();
+    const s = currentStep();
+    // already satisfied on arrival (the learner got ahead, or came Back): show it as done, do not rush on
+    if (s?.done) { let ok = false; try { ok = s.done(makeCtx()); } catch { ok = false; } if (ok) complete('done', false); }
+    schedule();
+  };
+  if (moved) rt.settle = window.setTimeout(settle, 480); else settle();
+}
+
+// ───────────────────────── actions ─────────────────────────
+function prepareWorkspace() {
+  const s = useApp.getState();
+  s.setTool('select');
+  s.set({ leftOpen: true, rightOpen: true, bottomTab: 'none', displayMode: 'shaded', ortho: false, isolate: null, ribbon: 'Build', highlight: [] });
+}
+const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
+
+export async function startLesson(id: string, fromStep = 0): Promise<void> {
+  const lesson = lessonById(id); if (!lesson) return;
+  detach();
+  useTutor.setState({ screen: 'lesson', lessonId: id, step: 0, status: 'active', result: null, note: null, tries: 0, assisted: false, busy: true, help: false });
+  await enterPractice();
+  useApp.getState().set({ status: `Preparing practice project for lesson ${lesson.number}…` });
+  await nextFrame();
+  const built = lesson.setup();
+  useApp.getState().setProject(built.project, null);
+  prepareWorkspace();
+  rt.memo = {};
+  await nextFrame();
+  const vp = viewportRef.current;
+  if (vp) { if (built.camera && built.camera !== 'overall') vp.setCamera(built.camera.position, built.camera.target); else vp.view('overall'); }
+  useApp.getState().set({ status: `Tutorial practice — lesson ${lesson.number}: ${lesson.title}` });
+  await nextFrame();
+  attach();
+  // Resuming part-way: carry out the earlier steps' demonstrations so the practice project is in the right state.
+  const start = Math.max(0, Math.min(lesson.steps.length - 1, fromStep));
+  for (let i = 0; i < start; i++) {
+    const st = lesson.steps[i]!;
+    useTutor.setState({ step: i });
+    try { st.require?.(makeCtx()); st.enter?.(makeCtx()); captureBase(); await st.showMe?.(makeCtx()); } catch { /* keep going */ }
+  }
+  useTutor.setState({ busy: false });
+  enterStep(start);
+}
+export const resumeLesson = (id: string) => startLesson(id, useTutor.getState().progress[id]?.completed ? 0 : useTutor.getState().progress[id]?.step ?? 0);
+export const restartLesson = () => { const l = currentLesson(); if (l) void startLesson(l.id, 0); };
+
+export function next() {
+  const lesson = currentLesson(); if (!lesson) return;
+  const t = useTutor.getState();
+  if (t.status === 'active') { const s = currentStep(); if (s && !s.done) record('done'); }
+  if (t.step >= lesson.steps.length - 1) { finishLesson(); return; }
+  enterStep(t.step + 1);
+}
+export function back() { const t = useTutor.getState(); if (t.step > 0) enterStep(t.step - 1, { fresh: false }); }
+export async function showMe() {
+  const step = currentStep(); if (!step?.showMe) return;
+  useTutor.setState({ assisted: true, busy: true, note: null });
+  try { await step.showMe(makeCtx()); } catch { /* the step stays open */ }
+  useTutor.setState({ busy: false });
+  schedule();
+}
+/** Skip: the step is marked skipped. If it changes the project, its demonstration is run so later steps still work. */
+export async function skip() {
+  const step = currentStep(); if (!step) return;
+  const t = useTutor.getState();
+  if (t.status === 'active') {
+    if (step.done && step.showMe) { useTutor.setState({ busy: true }); try { await step.showMe(makeCtx()); } catch { /* ignore */ } useTutor.setState({ busy: false }); }
+    record('skipped');
+  }
+  const lesson = currentLesson()!;
+  if (useTutor.getState().step >= lesson.steps.length - 1) finishLesson(); else enterStep(useTutor.getState().step + 1);
+}
+/** Put the practice project back to how it was when this step began and try again. */
+export function resetStep() {
+  const e = rt.entry; if (!e) return;
+  const s = useApp.getState();
+  s.pick?.onCancel?.();
+  const { camera, ...state } = e;
+  useApp.setState({ ...state, pick: null, pending: null });
+  if (camera) viewportRef.current?.setCamera(camera.position, camera.target);
+  enterStep(useTutor.getState().step, { fresh: false });
+}
+function finishLesson() {
+  const lesson = currentLesson(); if (!lesson) return;
+  const t = useTutor.getState();
+  const prev = t.progress[lesson.id] ?? { step: 0, completed: false, results: {} };
+  detach();
+  useTutor.setState({ screen: 'complete', progress: { ...t.progress, [lesson.id]: { ...prev, step: 0, completed: true } } });
+  persist();
+}
+/** Leave the tutorial from anywhere. The user's own session comes back exactly as it was. */
+export function exitTutorial() {
+  detach();
+  useTutor.setState({ screen: 'none', lessonId: null, status: 'active', note: null, busy: false, help: false });
+  if (isPracticing()) leavePractice();
+}
+export function openBrowser() { detach(); useTutor.setState({ screen: 'browser', help: false }); }
+export function openWelcome() { useTutor.setState({ screen: 'welcome' }); }
+export function dismissWelcome(forever: boolean) { useTutor.setState({ screen: 'none', introDismissed: forever || useTutor.getState().introDismissed }); persist(); }
+export function closeBrowser() { if (isPracticing()) exitTutorial(); else useTutor.setState({ screen: 'none' }); }
+export function resetProgress() { useTutor.setState({ progress: {}, last: null, introDismissed: false }); persist(); }
+export function setHelpMode(on: boolean) { useTutor.setState({ help: on }); }
+export const nextLessonAfter = (id: string | null) => { const i = LESSONS.findIndex((l) => l.id === id); return i >= 0 ? LESSONS[i + 1] ?? null : null; };
+/** Which lesson "Start Guided Tutorial" / "Resume" should open. */
+export function suggestedLesson(): Lesson | null {
+  const t = useTutor.getState();
+  const inProgress = LESSONS.find((l) => l.id === t.last && !t.progress[l.id]?.completed);
+  return inProgress ?? LESSONS.find((l) => !t.progress[l.id]?.completed) ?? LESSONS[0] ?? null;
+}
+export function summary(lesson: Lesson, p: LessonProgress | undefined) {
+  const r = p?.results ?? {};
+  const act = lesson.steps.filter((s) => s.done);
+  return { total: lesson.steps.length, practical: act.length, done: act.filter((s) => r[s.id] === 'done').length, shown: act.filter((s) => r[s.id] === 'shown').length, skipped: lesson.steps.filter((s) => r[s.id] === 'skipped').length };
+}

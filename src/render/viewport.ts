@@ -86,6 +86,11 @@ export class Viewport {
   private modelGroup = new THREE.Group();
   private edgeLines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x3a2f24, transparent: true, opacity: 0.55 }));
   private selLines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xff7a00, depthTest: false, transparent: true }));
+  /** Temporary guide outline drawn by the tutorial. Never touches materials, selection or project data. */
+  private guideLines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x00d0ff, depthTest: false, transparent: true }));
+  private guideIds: string[] = [];
+  private frameListeners = new Set<() => void>();
+  private camAnim = 0;
   private hoverLines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x00a2c7, depthTest: false, transparent: true }));
   private refLines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ vertexColors: true, depthTest: false, transparent: true, opacity: 0.9 }));
   private measureLines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xc2185b, depthTest: false, transparent: true }));
@@ -131,7 +136,7 @@ export class Viewport {
     this.compass = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     this.compass.setAttribute('class', 'vp-compass');
     this.compass.setAttribute('viewBox', '-50 -50 100 100');
-    this.compass.setAttribute('aria-label', 'Orientation indicator');
+    this.compass.setAttribute('aria-label', 'Orientation indicator'); this.compass.setAttribute('data-testid', 'compass');
 
     this.persp.up.set(0, 0, 1); this.orthoCam.up.set(0, 0, 1);
     this.persp.position.set(-200, -300, 200);
@@ -140,9 +145,10 @@ export class Viewport {
     this.sun.position.set(-300, -500, 800);
     this.scene.add(this.sun, this.sun.target);
     this.ground.position.z = -0.03; this.ground.scale.set(6000, 6000, 1); this.ground.receiveShadow = true;
+    this.guideLines.renderOrder = 11; this.guideLines.frustumCulled = false;
     for (const l of [this.selLines, this.hoverLines, this.refLines, this.measureLines]) { l.renderOrder = 10; l.frustumCulled = false; }
     this.edgeLines.frustumCulled = false;
-    this.scene.add(this.ground, this.grid, this.modelGroup, this.edgeLines, this.refLines, this.previewGroup, this.hoverLines, this.selLines, this.measureLines);
+    this.scene.add(this.ground, this.grid, this.modelGroup, this.edgeLines, this.refLines, this.previewGroup, this.hoverLines, this.selLines, this.guideLines, this.measureLines);
 
     const st = useApp.getState();
     this.createRenderer(st.graphics);
@@ -468,6 +474,7 @@ export class Viewport {
     const pt = new THREE.Vector3();
     for (const e of this.entries) for (const c of boxCorners(e.bounds)) this.modelBox.expandByPoint(pt.set(...toWorld(e.comp.placement, c)));
     this.syncSelection(s, true);
+    this.refreshGuide();
     this.lastSyncMs = performance.now() - t0;
     if (totalEvals !== evalsBefore) this.lastRegenMs = this.lastSyncMs;
     this.invalidate();
@@ -808,6 +815,7 @@ export class Viewport {
     this.renderer.render(this.scene, this.camera);
     this.lastInfo = { calls: this.renderer.info.render.calls, triangles: this.renderer.info.render.triangles };
     this.updateOverlay();
+    for (const fn of this.frameListeners) fn();
     const frame = performance.now() - t0;
     const gap = now - this.lastFrameAt; this.lastFrameAt = now;
     if (gap < 250) { this.frameTimes.push(gap); if (this.frameTimes.length > 30) this.frameTimes.shift(); } else this.frameTimes = [];
@@ -881,6 +889,53 @@ export class Viewport {
   screenOfPoint(p: Vec3): { x: number; y: number } { const sp = this.toScreen(p); const rect = this.renderer.domElement.getBoundingClientRect(); return { x: sp.x + rect.left, y: sp.y + rect.top }; }
   renderNow() { this.needsRender = true; }
 
+  // ───────────────────────── guide hooks (used by the tutorial; inert otherwise) ─────────────────────────
+  /** Called after every drawn frame. Nothing is drawn or called while the view is idle. */
+  onFrame(fn: () => void): () => void { this.frameListeners.add(fn); return () => { this.frameListeners.delete(fn); }; }
+  /** Outline these pieces in the guide colour. Pass [] to clear. */
+  setGuide(ids: string[]) {
+    if (ids.length === this.guideIds.length && ids.every((id, i) => id === this.guideIds[i])) return;
+    this.guideIds = [...ids]; this.outline(ids, this.guideLines); this.invalidate();
+  }
+  private refreshGuide() { if (this.guideIds.length) this.outline(this.guideIds, this.guideLines); }
+  /** Screen rectangle (page coordinates) around these pieces, or null if none of them is in front of the camera. */
+  screenRectOf(ids: string[]): { left: number; top: number; right: number; bottom: number } | null {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
+    for (const id of ids) {
+      const e = this.byId.get(id); if (!e) continue;
+      for (const c of boxCorners(e.bounds)) { const sp = this.toScreen(toWorld(e.comp.placement, c)); if (sp.behind) continue; l = Math.min(l, sp.x); t = Math.min(t, sp.y); r = Math.max(r, sp.x); b = Math.max(b, sp.y); }
+    }
+    if (!Number.isFinite(l)) return null;
+    return { left: l + rect.left, top: t + rect.top, right: r + rect.left, bottom: b + rect.top };
+  }
+  /** Is this piece currently drawn (exists, not hidden, layer shown)? */
+  isDrawn(id: string): boolean { return this.byId.has(id); }
+  /** Move the camera to a new position. Glides over about 0.4 s unless `instant` (reduced motion) is set. */
+  moveCamera(position: Vec3, target: Vec3, instant = false) {
+    cancelAnimationFrame(this.camAnim);
+    if (instant) { this.setCamera(position, target); return; }
+    const p0 = this.camera.position.clone(), t0 = this.controls.target.clone();
+    const p1 = new THREE.Vector3(...position), t1 = new THREE.Vector3(...target);
+    const start = performance.now(), ms = 420;
+    const step = () => {
+      const k = Math.min(1, (performance.now() - start) / ms), e = k * k * (3 - 2 * k);
+      this.controls.target.lerpVectors(t0, t1, e); this.camera.position.lerpVectors(p0, p1, e); this.camera.lookAt(this.controls.target);
+      this.updateOrthoFrustum(); this.controls.update(); this.invalidate();
+      if (k < 1 && !this.disposed) this.camAnim = requestAnimationFrame(step);
+    };
+    this.camAnim = requestAnimationFrame(step);
+  }
+  /** Camera position that frames these pieces from the current direction (does not move anything). */
+  framingFor(ids: string[], dir?: Vec3): { position: Vec3; target: Vec3 } | null {
+    const box = this.boxOf(ids); if (box.isEmpty()) return null;
+    const c = box.getCenter(new THREE.Vector3());
+    const radius = Math.max(18, box.getSize(new THREE.Vector3()).length() / 2);
+    const d = dir ? new THREE.Vector3(...dir).normalize() : this.camera.position.clone().sub(this.controls.target).normalize();
+    const pos = c.clone().addScaledVector(d, (radius / Math.sin((this.persp.fov * Math.PI) / 360)) * 1.5);
+    return { position: pos.toArray() as Vec3, target: c.toArray() as Vec3 };
+  }
+
   /** Release every GPU resource. */
   dispose() {
     this.disposed = true;
@@ -889,7 +944,8 @@ export class Viewport {
     for (const u of this.unsub) u();
     this.setPreview(null);
     for (const child of [...this.modelGroup.children]) { const m = child as THREE.Mesh; if (m.geometry !== this.unitBox && m.geometry !== this.unitRound) m.geometry.dispose(); if ((m as THREE.InstancedMesh).isInstancedMesh) (m as THREE.InstancedMesh).dispose(); }
-    for (const l of [this.edgeLines, this.selLines, this.hoverLines, this.refLines, this.measureLines, this.grid]) { l.geometry.dispose(); (l.material as THREE.Material).dispose(); }
+    this.frameListeners.clear(); cancelAnimationFrame(this.camAnim);
+    for (const l of [this.edgeLines, this.selLines, this.hoverLines, this.guideLines, this.refLines, this.measureLines, this.grid]) { l.geometry.dispose(); (l.material as THREE.Material).dispose(); }
     this.unitBox.dispose(); this.unitRound.dispose(); this.ground.geometry.dispose(); (this.ground.material as THREE.Material).dispose();
     for (const m of [this.matOpaque, this.matTrans, this.matMerged, this.matMergedTrans]) m.dispose();
     this.controls.dispose();

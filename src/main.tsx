@@ -11,6 +11,7 @@ import { detectRenderer, viewportRef, webgl2Available } from './render/viewport'
 import { autosaveNow, readAutosave, startAutosave } from './state/files';
 import { useApp } from './state/store';
 import { App } from './ui/App';
+import { openWelcome, useTutor } from './tutorial';
 import './styles.css';
 
 const webgl = webgl2Available() && !new URLSearchParams(location.search).has('plan');
@@ -27,8 +28,12 @@ initKernel(wasmUrl).then(
   (e: unknown) => useApp.getState().toast('error', `The cutting engine could not start (${e instanceof Error ? e.message : String(e)}). Uncut lumber still works; cuts will not be shown.`),
 );
 
-void readAutosave().then((rec) => { if (rec && !new URLSearchParams(location.search).has('fresh')) useApp.setState({ recovery: rec }); });
+void readAutosave().then((rec) => {
+  const fresh = new URLSearchParams(location.search).has('fresh'); // used by automated tests: no recovery prompt, no welcome
+  if (rec && !fresh) useApp.setState({ recovery: rec });
+  else if (!fresh && !useTutor.getState().introDismissed) openWelcome();
+});
 startAutosave();
 
 // Hooks for the automated tests and the benchmark script. They expose only what the interface itself uses.
-(window as unknown as Record<string, unknown>).__timberwright = { useApp, viewportRef, autosaveNow, execute, evaluate, toWorld, serializeProject, parseProject, buildInventory, runChecks };
+(window as unknown as Record<string, unknown>).__timberwright = { useApp, useTutor, viewportRef, autosaveNow, execute, evaluate, toWorld, serializeProject, parseProject, buildInventory, runChecks };

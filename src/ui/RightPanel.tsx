@@ -17,10 +17,10 @@ const VER = Object.entries(VERIFICATION_LABEL) as [Verification, string][];
 export function RightPanel() {
   const open = useApp((s) => s.rightOpen);
   const set = useApp((s) => s.set);
-  if (!open) return <aside className="side right closed"><button type="button" className="collapse" title="Show the details panel" aria-label="Show the details panel" onClick={() => set({ rightOpen: true })}>«</button></aside>;
+  if (!open) return <aside className="side right closed"><button type="button" className="collapse" data-testid="right-expand" title="Show the details panel" aria-label="Show the details panel" onClick={() => set({ rightOpen: true })}>«</button></aside>;
   return (
     <aside className="side right" data-testid="right-panel">
-      <div className="side-head"><span style={{ flex: 1, padding: '7px 8px', fontWeight: 600 }}>Details</span><button type="button" className="collapse" title="Hide this panel" aria-label="Hide the details panel" onClick={() => set({ rightOpen: false })}>»</button></div>
+      <div className="side-head"><span style={{ flex: 1, padding: '7px 8px', fontWeight: 600 }}>Details</span><button type="button" className="collapse" data-testid="right-collapse" title="Hide this panel" aria-label="Hide the details panel" onClick={() => set({ rightOpen: false })}>»</button></div>
       <div className="side-body"><ToolPanel /><Details /></div>
     </aside>
   );

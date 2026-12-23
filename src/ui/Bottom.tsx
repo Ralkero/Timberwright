@@ -56,7 +56,7 @@ function Inventory() {
       ) : (
         <table data-testid="inv-table"><thead><tr><th>Piece</th><th>Type</th><th>Size</th><th>Actual</th><th>Stock length (modelled)</th><th>Finished length</th><th>Buy length (estimate)</th><th>Material</th><th>Assembly</th><th>Cuts</th></tr></thead>
           <tbody>{rows.slice(0, 1500).map((r) => (
-            <tr key={r.id} className={`click${sel.has(r.id) ? ' sel' : ''}`} onClick={(e) => { select([r.id], e.shiftKey || e.ctrlKey); }} onDoubleClick={() => viewportRef.current?.fit([r.id])}>
+            <tr key={r.id} data-testid="inv-row" className={`click${sel.has(r.id) ? ' sel' : ''}`} onClick={(e) => { select([r.id], e.shiftKey || e.ctrlKey); }} onDoubleClick={() => viewportRef.current?.fit([r.id])}>
               <td>{r.name}{r.reference && <span className="tag blue">existing</span>}</td><td>{KIND_LABEL[r.kind as ComponentKind] ?? r.kind}</td><td>{r.nominal}</td><td>{fmt(r.actualThickness)} × {fmt(r.actualWidth)}</td>
               <td>{fmt(r.stockLength)}</td><td>{fmt(r.finishedLength)}</td><td>{r.suggestedStock ? `${r.suggestedStock / 12} ft` : '—'}</td><td>{r.material}</td><td>{r.assembly}</td><td>{r.cuts}</td>
             </tr>))}</tbody></table>

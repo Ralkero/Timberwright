@@ -1,0 +1,90 @@
+/**
+ * Tutorial content model. Lessons are plain data: text, a target to point at, and predicates over the REAL
+ * application state that decide when a step has been carried out. See docs/TUTORIALS.md for how to add one.
+ */
+import type { Vec3 } from '../core/math';
+import type { Component, Project } from '../core/model/types';
+import type { AppState } from '../state/store';
+import type { Viewport } from '../render/viewport';
+
+/** What kind of thing a step asks for. Used for reporting and tests; validation is always the `done` predicate. */
+export type StepKind =
+  | 'info' | 'button' | 'tab' | 'panel' | 'select' | 'property' | 'entry' | 'camera' | 'view' | 'layer'
+  | 'measure' | 'build' | 'machining' | 'pattern' | 'undo' | 'project';
+
+/** Something to point at. `ui` values are the stable `data-testid` names of real controls. */
+export type Target =
+  | { ui: string }
+  | { pieces: (c: Ctx) => string[] }
+  | { points: (c: Ctx) => Vec3[] }
+  | { area: 'viewport' };
+
+export interface CameraPose { position: Vec3; target: Vec3 }
+
+/** Read-only view of the application handed to every predicate. */
+export interface Ctx {
+  app: AppState;
+  project: Project;
+  vp: Viewport | null;
+  /** Application state as it was when this step began. */
+  base: { project: Project; selection: string[]; camera: (CameraPose & { ortho: boolean }) | null; past: number; future: number; tool: string; ribbon: string };
+  /** Has a real control with this id been clicked since the step began? */
+  clicked: (id: string | RegExp) => boolean;
+  /** Camera change since the step began. */
+  cam: { turnedDeg: number; panned: number; zoom: number; dir: Vec3 | null; ortho: boolean };
+  /** The last text the learner typed into a real box since the step began (null if nothing was typed there). */
+  typed: (id: string) => string | null;
+  /** Text currently shown in a real control or readout (null if it is not on screen). */
+  text: (id: string) => string | null;
+  /** Pieces by exact name, or by a test on the piece. */
+  named: (name: string) => Component | undefined;
+  pieces: (test?: (c: Component) => boolean) => Component[];
+  selected: () => Component[];
+  /** Notes kept for the length of one lesson (ids of things the learner made, and so on). */
+  memo: Record<string, unknown>;
+}
+
+export interface Step {
+  id: string;
+  kind: StepKind;
+  title: string;
+  /** One or two short sentences. `**bold**` is supported. */
+  body: string;
+  /** The single thing to do, shown as the call to action. Omit for a read-and-continue step. */
+  action?: string;
+  target?: Target | Target[];
+  /** Where the card should prefer to sit relative to the target. */
+  place?: 'auto' | 'left' | 'right' | 'top' | 'bottom' | 'center';
+  /** Put the application in the state this step needs (open a tab, show a panel). Must be safe to repeat. */
+  require?: (c: Ctx) => void;
+  /** True once the learner has done it. Absent = informational (Next button). */
+  done?: (c: Ctx) => boolean;
+  /** A short correction when the learner has done something else, or null. */
+  wrong?: (c: Ctx) => string | null;
+  /** Extra help offered after several unsuccessful tries. */
+  hint?: string;
+  /** Carry the step out for the learner. The step is then recorded as "shown", not as done unaided. */
+  showMe?: (c: Ctx) => void | Promise<void>;
+  /** Where the camera should be so the target can be seen. Only applied if the target is not already in view. */
+  camera?: (c: Ctx) => CameraPose | null;
+  /** Small built-in diagram to show on the card. */
+  figure?: 'miter' | 'bevel' | 'mouse' | 'entry';
+  /** Called once when the step is first reached (remember ids and so on). */
+  enter?: (c: Ctx) => void;
+}
+
+export interface Lesson {
+  id: string;
+  number: number;
+  title: string;
+  blurb: string;
+  minutes: string;
+  /** Builds the disposable practice project and, optionally, the opening camera. Uses ordinary commands only. */
+  setup: () => { project: Project; camera?: CameraPose | 'overall' };
+  steps: Step[];
+  /** Honest notes shown on the completion screen (limits of the software this lesson ran into). */
+  limits?: string[];
+}
+
+export type StepResult = 'done' | 'shown' | 'skipped';
+export interface LessonProgress { step: number; completed: boolean; results: Record<string, StepResult> }

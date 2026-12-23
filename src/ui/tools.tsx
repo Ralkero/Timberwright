@@ -171,7 +171,7 @@ export function RefFields({ value, onChange, idp = 'ref' }: { value: RefDraft; o
       <Field label="Around circle"><RefSelect id={`${idp}-source`} value={r.sourceId ?? ''} types={['circle', 'offset']} none="— own centre & radius —" onChange={(x) => onChange({ sourceId: x || undefined })} /></Field>
       {!r.sourceId && <><P k="center" label="Centre" /><Field label="Radius"><LengthInput value={r.radius} min={1e-6} onCommit={(x) => onChange({ radius: x })} /></Field></>}
       <Field label="Sides"><CountInput id={`${idp}-sides`} value={r.sides} min={3} max={360} onCommit={(x) => onChange({ sides: x })} /></Field>
-      <Field label="Fit"><Select value={r.fit} onChange={(x) => onChange({ fit: x })} options={[['flats', 'Flats touch the circle (outside it)'], ['corners', 'Corners touch the circle (inside it)']] as const} /></Field>
+      <Field label="Fit"><Select id={`${idp}-fit`} value={r.fit} onChange={(x) => onChange({ fit: x })} options={[['flats', 'Flats touch the circle (outside it)'], ['corners', 'Corners touch the circle (inside it)']] as const} /></Field>
       <Field label="Turned"><AngleInput value={r.rotationDeg} onCommit={(x) => onChange({ rotationDeg: x })} /></Field>
     </>);
     case 'offset': return (<>
@@ -312,7 +312,7 @@ function AlignForm() {
       <Field label="On centre"><LengthInput id="space-oc" value={spacing} min={1e-6} onCommit={setSpacing} /></Field>
       <div className="row">
         <button type="button" className="btn" data-testid="space-apply" onClick={() => dispatch({ type: 'spaceOnCenter', ids: sel.map((c) => c.id), axis, spacing }, 'Space on centre')}>Space on centre</button>
-        <button type="button" className="btn" disabled={sel.length < 3} onClick={() => dispatch({ type: 'distribute', ids: sel.map((c) => c.id), axis }, 'Distribute')}>Spread evenly</button>
+        <button type="button" className="btn" data-testid="space-distribute" disabled={sel.length < 3} onClick={() => dispatch({ type: 'distribute', ids: sel.map((c) => c.id), axis }, 'Distribute')}>Spread evenly</button>
       </div>
       <p className="hint">Spacing keeps the first piece (lowest along that direction) where it is. "Spread evenly" keeps both end pieces.</p>
     </>
@@ -333,7 +333,7 @@ function BetweenForm() {
       <div className="row"><PickBtn id="between-a" prompt="Click the first point" onPick={setA}>First point…</PickBtn><span>{a ? a.label : 'not picked'}</span></div>
       <div className="row"><PickBtn id="between-b" prompt="Click the second point" onPick={setB}>Second point…</PickBtn><span>{b ? b.label : 'not picked'}</span></div>
       {a && b && <p className="hint">Span {fmt(v.dist(a.point, b.point))}{a.refPoint && b.refPoint ? ' — both ends are layout points, so the piece will follow them if the layout changes.' : ''}</p>}
-      <Field label="Sits"><Select value={justify} onChange={setJustify} options={[['center', 'Centred on the line'], ['left', 'To the left of the line'], ['right', 'To the right of the line']] as const} /></Field>
+      <Field label="Sits"><Select id="between-justify" value={justify} onChange={setJustify} options={[['center', 'Centred on the line'], ['left', 'To the left of the line'], ['right', 'To the right of the line']] as const} /></Field>
       <Field label="Raised by"><LengthInput value={lift} onCommit={setLift} /></Field>
       <div className="row"><button type="button" className="btn primary" data-testid="between-apply" disabled={!a || !b} onClick={() => a && b && dispatch({ type: 'placeBetween', id: sel[0]!.id, a: end(a), b: end(b), justify, lift }, 'Fit between points')}>Fit between</button></div>
     </>
@@ -361,9 +361,9 @@ function ArrayForm({ radial }: { radial: boolean }) {
       {radial ? (
         <>
           <Field label="Around"><RefSelect id="array-center-ref" value={centerRef} onChange={setCenterRef} types={['circle', 'offset', 'ngon', 'point']} none="— a point I pick —" /></Field>
-          {!centerRef && <Field label="Centre" wide><div className="row" style={{ justifyContent: 'space-between' }}><label>Centre point</label><PickBtn prompt="Click the centre to repeat around" onPick={(s) => setCenter(s.point)} /></div><VecInput value={center} onCommit={setCenter} /></Field>}
+          {!centerRef && <Field label="Centre" wide><div className="row" style={{ justifyContent: 'space-between' }}><label>Centre point</label><PickBtn prompt="Click the centre to repeat around" onPick={(s) => setCenter(s.point)} /></div><VecInput idPrefix="array-center" value={center} onCommit={setCenter} /></Field>}
           <Field label="Through"><AngleInput id="array-sweep" value={sweep} onCommit={setSweep} /></Field>
-          <Field label="Count from"><RefSelect value={countRef} onChange={setCountRef} types={['radial', 'ngon']} none="— the number above —" /></Field>
+          <Field label="Count from"><RefSelect id="array-count-ref" value={countRef} onChange={setCountRef} types={['radial', 'ngon']} none="— the number above —" /></Field>
         </>
       ) : (
         <Field label="Spacing" wide><label>Spacing, centre to centre — right, back, up</label><VecInput idPrefix="array-step" value={step} onCommit={setStep} /></Field>
@@ -516,7 +516,7 @@ function CutRefForm() {
   return (
     <>
       <Field label="Cut along"><RefSelect id="cutref-ref" value={refId} onChange={(x) => { setRefId(x); setIndex(0); }} types={['line', 'plane', 'elevation', 'radial', 'rect', 'polygon', 'ngon', 'offset']} /></Field>
-      {nSeg > 1 && <Field label="Which line"><CountInput value={index + 1} min={1} max={nSeg} onCommit={(x) => setIndex(x - 1)} /></Field>}
+      {nSeg > 1 && <Field label="Which line"><CountInput id="cutref-index" value={index + 1} min={1} max={nSeg} onCommit={(x) => setIndex(x - 1)} /></Field>}
       <Field label="Keep"><Select value={keep} onChange={setKeep} options={[['auto', 'The bigger part of each board'], ['1', 'The left side of the line'], ['-1', 'The right side of the line']] as const} /></Field>
       <div className="row"><button type="button" className="btn primary" data-testid="cutref-apply" disabled={!refId} onClick={() => dispatch({ type: 'cutToReference', ids: sel.map((c) => c.id), refId, index, keep: keep === 'auto' ? 'auto' : (Number(keep) as 1 | -1) }, 'Cut to layout line')}>Cut {sel.length} board{sel.length === 1 ? '' : 's'} to the line</button></div>
       <p className="hint">The cut is a plumb (vertical) cut straight down through the layout line, or along the plane. It stays tied to the line: move the line and the cut follows. "Left" and "right" are as seen walking from the line's first end to its second.</p>

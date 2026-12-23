@@ -5,6 +5,12 @@ import { isDirty, useApp } from './store';
 
 type SaveHandle = { createWritable: () => Promise<{ write: (d: string) => Promise<void>; close: () => Promise<void> }>; name: string };
 let handle: SaveHandle | null = null;
+/** The file the current project was last saved to (held aside and put back around tutorial practice). */
+export const getFileHandle = (): unknown => handle;
+export const setFileHandle = (h: unknown) => { handle = h as SaveHandle | null; };
+/** Set by the tutorial: reports whether the project held aside during practice has unsaved changes. */
+let heldDirty: (() => boolean) | null = null;
+export const setHeldDirtyProbe = (fn: (() => boolean) | null) => { heldDirty = fn; };
 
 const safeName = (name: string) => (name.replace(/[^\w\- ()']+/g, '').trim() || 'project') + FILE_EXTENSION;
 
@@ -34,7 +40,8 @@ export async function saveProject(saveAs = false): Promise<boolean> {
       download(s.fileName ?? safeName(s.project.name), text);
       s.markSaved(s.fileName ?? safeName(s.project.name));
     }
-    await clearAutosave();
+    // A practice project never touches the safety copy of the user's own work.
+    if (!s.practice) await clearAutosave();
     s.set({ status: 'Project saved' });
     s.toast('info', 'Project saved.');
     return true;
@@ -84,6 +91,7 @@ export interface AutosaveRecord { name: string; savedAt: string; text: string }
 let lastAutosaved: Project | null = null;
 export async function autosaveNow(): Promise<boolean> {
   const s = useApp.getState();
+  if (s.practice) return false; // tutorial practice is never written over the user's recovery copy
   if (!isDirty(s) || s.project === lastAutosaved) return false;
   try {
     const text = serializeProject(s.project);
@@ -98,7 +106,7 @@ export async function clearAutosave(): Promise<void> { try { await idb('readwrit
 export function startAutosave(intervalMs = 15000) {
   const timer = setInterval(() => { void autosaveNow(); }, intervalMs);
   const onHide = () => { if (document.visibilityState === 'hidden') void autosaveNow(); };
-  const onUnload = (e: BeforeUnloadEvent) => { void autosaveNow(); if (isDirty(useApp.getState())) { e.preventDefault(); e.returnValue = ''; } };
+  const onUnload = (e: BeforeUnloadEvent) => { void autosaveNow(); const st = useApp.getState(); if (st.practice ? !!heldDirty?.() : isDirty(st)) { e.preventDefault(); e.returnValue = ''; } };
   document.addEventListener('visibilitychange', onHide);
   window.addEventListener('beforeunload', onUnload);
   return () => { clearInterval(timer); document.removeEventListener('visibilitychange', onHide); window.removeEventListener('beforeunload', onUnload); };

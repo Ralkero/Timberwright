@@ -11,12 +11,12 @@ export function LeftPanel() {
   const open = useApp((s) => s.leftOpen);
   const set = useApp((s) => s.set);
   const [tab, setTab] = useState<Tab>('layers');
-  if (!open) return <aside className="side left closed"><button type="button" className="collapse" title="Show the project panel" aria-label="Show the project panel" onClick={() => set({ leftOpen: true })}>»</button></aside>;
+  if (!open) return <aside className="side left closed"><button type="button" className="collapse" data-testid="left-expand" title="Show the project panel" aria-label="Show the project panel" onClick={() => set({ leftOpen: true })}>»</button></aside>;
   return (
     <aside className="side left" data-testid="left-panel">
       <div className="side-head" role="tablist">
         {([['layers', 'Layers'], ['parts', 'Parts'], ['layout', 'Layout']] as const).map(([id, label]) => <button key={id} type="button" role="tab" className="stab" data-testid={`left-tab-${id}`} aria-selected={tab === id} onClick={() => setTab(id)}>{label}</button>)}
-        <button type="button" className="collapse" title="Hide this panel" aria-label="Hide the project panel" onClick={() => set({ leftOpen: false })}>«</button>
+        <button type="button" className="collapse" data-testid="left-collapse" title="Hide this panel" aria-label="Hide the project panel" onClick={() => set({ leftOpen: false })}>«</button>
       </div>
       <div className="side-body">{tab === 'layers' ? <Layers /> : tab === 'parts' ? <Parts /> : <Layout />}</div>
     </aside>
@@ -73,10 +73,10 @@ function Parts() {
   const q = filter.trim().toLowerCase();
   const row = (c: Component) => (
     <li key={c.id} className={sel.has(c.id) ? 'sel' : ''}>
-      <button type="button" className="name" title={c.name} onClick={(e) => select([c.id], e.shiftKey || e.ctrlKey || e.metaKey)} onDoubleClick={() => viewportRef.current?.fit([c.id])}>{c.name}</button>
+      <button type="button" className="name" title={c.name} data-testid={`part-row-${c.name}`} onClick={(e) => select([c.id], e.shiftKey || e.ctrlKey || e.metaKey)} onDoubleClick={() => viewportRef.current?.fit([c.id])}>{c.name}</button>
       {c.conflict && <span className="tag bad" title={c.conflict}>!</span>}
       {c.locked && <span className="tag" title="Locked">🔒</span>}
-      <button type="button" className="ico" title={c.hidden ? 'Show' : 'Hide'} aria-pressed={!!c.hidden} onClick={() => dispatch({ type: 'setHidden', ids: [c.id], hidden: !c.hidden }, c.hidden ? 'Show' : 'Hide')}>{c.hidden ? '○' : '●'}</button>
+      <button type="button" className="ico" title={c.hidden ? 'Show' : 'Hide'} data-testid={`part-hide-${c.name}`} aria-pressed={!!c.hidden} onClick={() => dispatch({ type: 'setHidden', ids: [c.id], hidden: !c.hidden }, c.hidden ? 'Show' : 'Hide')}>{c.hidden ? '○' : '●'}</button>
     </li>
   );
   const asm = (a: Assembly, depth: number) => {
@@ -97,6 +97,7 @@ function Parts() {
     <>
       <input type="text" placeholder="Find a piece by name…" data-testid="parts-filter" value={filter} onChange={(e) => setFilter(e.target.value)} onKeyDown={(e) => e.stopPropagation()} />
       {total === 0 && <p className="hint">Nothing built yet. Use the Build tab to add lumber, or open an example.</p>}
+      {q && <div className="row" style={{ margin: '4px 0' }}><button type="button" className="btn small" data-testid="parts-select-found" title="Select every piece whose name matches" onClick={() => select(Object.values(comps).filter((c) => c.name.toLowerCase().includes(q)).map((c) => c.id))}>Select all found</button></div>}
       {q ? <ul className="list">{Object.values(comps).filter((c) => c.name.toLowerCase().includes(q)).slice(0, 200).map(row)}</ul> : (
         <>
           {(children[''] ?? []).map((a) => asm(a, 0))}
@@ -131,7 +132,7 @@ function Layout() {
       <ul className="list">
         {arrays.map((a) => (
           <li key={a.id} className={selectedRef === a.id ? 'sel' : ''}>
-            <button type="button" className="name" title={a.name} onClick={() => { selectRef(a.id); select(a.sourceIds.filter((id) => p.components[id])); }}>{a.name} <span className="tag">×{arrayCount(p, a)}</span></button>
+            <button type="button" className="name" title={a.name} data-testid={`pattern-row-${a.name}`} onClick={() => { selectRef(a.id); select(a.sourceIds.filter((id) => p.components[id])); }}>{a.name} <span className="tag">×{arrayCount(p, a)}</span></button>
           </li>
         ))}
       </ul>

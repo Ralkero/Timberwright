@@ -1,3 +1,4 @@
+import { HelpMenu, TutorialRoot, tip } from '../tutorial';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { LUMBER_SIZES, lookupLumber } from '../core/lumber/library';
 import { buildInventory, inventoryCsv } from '../core/report/inventory';
@@ -16,7 +17,7 @@ import { LengthInput, Select, Toggle, useFmt } from './inputs';
 
 declare const __APP_VERSION__: string;
 
-const okToDiscard = () => !isDirty(useApp.getState()) || window.confirm('This project has changes that are not saved. Continue and lose them?');
+const okToDiscard = () => useApp.getState().practice || !isDirty(useApp.getState()) || window.confirm('This project has changes that are not saved. Continue and lose them?');
 
 export function loadSample(build: () => Script, label: string) {
   const s = useApp.getState();
@@ -34,11 +35,11 @@ export function loadSample(build: () => Script, label: string) {
 function Rb({ tool, children, title, id }: { tool: ToolId; children: ReactNode; title?: string; id?: string }) {
   const cur = useApp((s) => s.tool);
   const setTool = useApp((s) => s.setTool);
-  return <button type="button" className="rb" title={title} data-testid={id ?? `tool-${tool}`} aria-pressed={cur === tool} onClick={() => { setTool(cur === tool ? 'select' : tool); useApp.getState().set({ rightOpen: true }); }}>{children}</button>;
+  return <button type="button" className="rb" title={title ?? tip(id ?? `tool-${tool}`)} data-testid={id ?? `tool-${tool}`} aria-pressed={cur === tool} onClick={() => { setTool(cur === tool ? 'select' : tool); useApp.getState().set({ rightOpen: true }); }}>{children}</button>;
 }
 const Grp = ({ label, children }: { label: string; children: ReactNode }) => <div className="grp"><span className="grp-label">{label}</span>{children}</div>;
 function Act({ children, onClick, disabled, title, id, danger, pressed }: { children: ReactNode; onClick: () => void; disabled?: boolean; title?: string; id?: string; danger?: boolean; pressed?: boolean }) {
-  return <button type="button" className={`rb${danger ? ' danger' : ''}`} title={title} data-testid={id} disabled={disabled} aria-pressed={pressed} onClick={onClick}>{children}</button>;
+  return <button type="button" className={`rb${danger ? ' danger' : ''}`} title={title ?? tip(id)} data-testid={id} disabled={disabled} aria-pressed={pressed} onClick={onClick}>{children}</button>;
 }
 
 const VIEWS: [ViewPreset, string][] = [['overall', 'Overall'], ['overhead', 'Overhead'], ['front', 'Front'], ['rear', 'Rear'], ['left', 'Left'], ['right', 'Right'], ['underneath', 'Underneath'], ['isometric', 'Isometric'], ['framing', 'Framing']];
@@ -278,7 +279,7 @@ export function App({ webgl }: { webgl: boolean }) {
   const canUndo = st.history.past.length > 0, canRedo = st.history.future.length > 0;
   return (
     <div className="app" onClick={() => menu && setMenu(false)}>
-      <header className="topbar">
+      <header className="topbar" data-testid="topbar">
         <span className="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 22 L16 8 L27 22" fill="none" stroke="#e08a2e" strokeWidth="4" /><path d="M9 25h14" stroke="#e9e2d0" strokeWidth="3" /></svg>Timberwright</span>
         <button type="button" className="tb" data-testid="file-new" onClick={() => { if (okToDiscard()) { newProject(); viewportRef.current?.view('overall'); } }}>New</button>
         <button type="button" className="tb" data-testid="file-open" onClick={open}>Open</button>
@@ -301,6 +302,8 @@ export function App({ webgl }: { webgl: boolean }) {
             </div>
           )}
         </div>
+        <HelpMenu onAbout={() => setDialog('about')} />
+        {st.practice && <span className="practice-chip" data-testid="practice-chip" title="This is a disposable practice project. Your own project is set aside and comes back when you leave the tutorial.">Tutorial Practice</span>}
         <span className="title" data-testid="title">{st.fileName ?? st.project.name}{isDirty(st) ? ' •' : ''}</span>
       </header>
       <Ribbon onDialog={setDialog} />
@@ -316,6 +319,7 @@ export function App({ webgl }: { webgl: boolean }) {
         if (f) void f.text().then((text) => { if (openProjectText(text, f.name)) requestAnimationFrame(() => viewportRef.current?.view('overall')); });
       }} />
       <Dialogs dialog={dialog} onClose={() => setDialog(null)} />
+      <TutorialRoot />
       <div className="toasts" aria-live="polite">{st.toasts.map((t) => <div key={t.id} className={`toast ${t.kind}`} data-testid="toast"><span style={{ flex: 1 }}>{t.text}</span><button type="button" aria-label="Dismiss" onClick={() => st.dismissToast(t.id)}>×</button></div>)}</div>
     </div>
   );

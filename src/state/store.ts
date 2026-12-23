@@ -50,6 +50,8 @@ export interface AppState {
   pending: PendingChange | null;
   recovery: { name: string; savedAt: string; text: string } | null;
   kernelReady: boolean;
+  /** True while a tutorial practice project is open. The user's own project is held aside untouched. */
+  practice: boolean;
   highlight: string[];
 
   dispatch: (cmd: Command, label?: string) => CommandResult;
@@ -75,7 +77,7 @@ export const useApp = create<AppState>((set, get) => ({
   displayMode: 'shaded', graphics: 'balanced', adaptive: true, ortho: false, snapping: true, isolate: null,
   section: { enabled: false, axis: 0, offset: 0, flip: false },
   leftOpen: true, rightOpen: true, ribbon: 'Build', bottomTab: 'none',
-  status: 'Ready', snapLabel: '', toasts: [], pending: null, recovery: null, kernelReady: false, highlight: [],
+  status: 'Ready', snapLabel: '', toasts: [], pending: null, recovery: null, kernelReady: false, practice: false, highlight: [],
 
   dispatch: (cmd, label = cmd.type) => {
     const s = get();

@@ -22,8 +22,8 @@ export function ViewportHost({ webgl }: { webgl: boolean }) {
       {!webgl && <Plan2D />}
       {webgl && (
         <div className="vp-tools">
-          <button type="button" title="Zoom in" aria-label="Zoom in" onClick={() => vp()?.zoom(1.25)}>+</button>
-          <button type="button" title="Zoom out" aria-label="Zoom out" onClick={() => vp()?.zoom(0.8)}>−</button>
+          <button type="button" title="Zoom in" aria-label="Zoom in" data-testid="vp-zoom-in" onClick={() => vp()?.zoom(1.25)}>+</button>
+          <button type="button" title="Zoom out" aria-label="Zoom out" data-testid="vp-zoom-out" onClick={() => vp()?.zoom(0.8)}>−</button>
           <button type="button" title="Fit everything in view (F)" aria-label="Fit everything" data-testid="vp-fit" onClick={() => vp()?.fit()}>Fit</button>
         </div>
       )}
