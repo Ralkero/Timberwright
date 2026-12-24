@@ -29,7 +29,7 @@ jobs:
           name: timberwright-windows
           retention-days: 14
           path: |
-            release/Timberwright.html
+            release/Timberwright-v*.html
             release/READ-ME-FIRST.txt
             src-tauri/target/release/bundle/nsis/*.exe
             docs/benchmarks/latest.json

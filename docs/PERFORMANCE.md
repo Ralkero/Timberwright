@@ -89,7 +89,7 @@ Measured 2026-12-23 with `npm run bench:tutorial` (raw figures in `benchmarks/tu
   pulse on the outline, switched off under "reduce motion".
 - No blur, no post-processing, no extra render pass, no network.
 - Size: application script 1,040 kB → 1,187 kB (+147 kB, about +40 kB compressed); stylesheet 12 kB → 19 kB;
-  portable `Timberwright.html` 2.70 MB → 2.86 MB.
+  portable file 2.70 MB → 2.86 MB.
 
 ## Labels in the drawing: on versus off
 

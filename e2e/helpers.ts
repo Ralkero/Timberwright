@@ -1,4 +1,10 @@
 import { expect, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+export const appVersion = (JSON.parse(readFileSync(resolve('package.json'), 'utf8')) as { version: string }).version;
+/** What `npm run package` writes: the version is part of the name. */
+export const portableFile = resolve(`release/Timberwright-v${appVersion}.html`);
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type TW = any;

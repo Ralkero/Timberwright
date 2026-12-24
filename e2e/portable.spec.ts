@@ -1,12 +1,25 @@
 import { expect, test } from '@playwright/test';
-import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { appVersion, portableFile } from './helpers';
+import { copyFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const file = resolve('release/Timberwright.html');
+const file = portableFile;
 
 test.describe('Portable single-file copy (opened straight from disk, no server, no network)', () => {
   test.skip(!existsSync(file), 'run "npm run package" first');
+
+  test('the version in its name is the version it says it is, and a copy with another name keeps lesson progress and settings', async ({ page, context }, info) => {
+    await context.route('**/*', (route) => (route.request().url().startsWith('http') ? route.abort() : route.continue()));
+    const open = async (f: string) => { await page.goto(pathToFileURL(f).href + '?fresh'); await page.waitForFunction(() => (window as any).__timberwright?.useApp.getState().kernelReady, null, { timeout: 30_000 }); await page.getByTestId('tab-settings').click(); };
+    expect(file).toContain(`Timberwright-v${appVersion}.html`);
+    await open(file); await expect(page.getByTestId('update-status')).toContainText(`Version ${appVersion}.`);
+    await page.getByTestId('set-assist').selectOption('minimal');
+    await page.evaluate(() => localStorage.setItem('timberwright.tutorial.v1', JSON.stringify({ progress: { measuring: { step: 3, completed: false, results: { intro: 'done' } } }, introDismissed: true, last: 'measuring' })));
+    const next = join(info.outputDir, 'Timberwright-v99.0.0.html'); copyFileSync(file, info.outputPath('Timberwright-v99.0.0.html'));
+    await open(next); await expect(page.getByTestId('set-assist')).toHaveValue('minimal');
+    expect(await page.evaluate(() => (window as any).__timberwright.useTutor.getState().progress.measuring?.step)).toBe(3);
+  });
 
   test('starts from a file:// address with the network blocked, builds the deck and saves', async ({ page, context }) => {
     const requests: string[] = [];

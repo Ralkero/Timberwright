@@ -1,4 +1,4 @@
-# Known limitations (0.1.0)
+# Known limitations
 
 ## It is not an engineering tool
 
@@ -118,7 +118,8 @@ structure is sound or legal.
   swapping the file is done by hand.
 - The check needs the repository to be public and GitHub to be reachable. Behind a firewall that blocks
   api.github.com it silently finds nothing.
-- Copies built before 0.2.0 have no check.
+- The 0.1.0 copy has no check. The 0.1.1 and 0.1.2 copies call themselves 0.2.0, so they see no update until a release
+  numbered above 0.2.0; replace them by hand once.
 - The release workflow that attaches the file has never been run.
 - The check was exercised against the live GitHub address once from a headless browser on Linux (file:// page,
   answer "this is the latest"). The "newer version" path is tested only with a supplied answer.

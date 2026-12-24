@@ -6,7 +6,7 @@ where node >nul 2>nul
 if errorlevel 1 (
   echo Node.js was not found. Install the current LTS version from https://nodejs.org and try again.
   echo.
-  echo If you only want to USE Timberwright, open Timberwright.html instead - it needs nothing installed.
+  echo If you only want to USE Timberwright, open the Timberwright-v...html file instead - it needs nothing installed.
   pause
   exit /b 1
 )

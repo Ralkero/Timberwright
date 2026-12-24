@@ -8,7 +8,7 @@ footings, connections, guards and code are still yours to work out.
 
 ## 1. Starting
 
-Double-click **Timberwright.html**. It opens in the web browser (Edge or Chrome). Nothing is installed and it does not
+Double-click the Timberwright file; its name ends in the version number, for example **Timberwright-v0.1.3.html**. It opens in the web browser (Edge or Chrome). Nothing is installed and it does not
 use the internet.
 
 To see a finished example first: top bar → **Examples ▾** → *Kristen's Deck*, *Woodworking cuts* or *Circular walkway*.
@@ -290,7 +290,7 @@ a notice appears under the top bar:
 
 1. Click **Download version …**. The new file goes to your **Downloads** folder.
 2. Save your work and close Timberwright.
-3. Delete the old Timberwright file and put the new one in its place (same folder, same name if you can).
+3. Delete the old Timberwright file and put the new one in its place. Its name has the new version number in it.
 4. Open the new one.
 
 **Not now** hides the notice until the next version. *Settings → Updates* has **Check now**, shows which version

@@ -1,6 +1,6 @@
 # Timberwright
 
-Version 0.1.0 — first functional version.
+The version number is in `package.json`; what changed is in the [changelog](CHANGELOG.md).
 
 Timberwright is a 3D drawing tool for carpentry and construction. You build with lumber the way you would on a job:
 add a post, a beam, a joist; cut it to length; miter it, notch it, trim it to a line; copy it along a run or around a
@@ -22,10 +22,10 @@ switches that off); nothing else ever uses the network. Publishing a version: [d
 
 ```
 npm ci
-npm run package        # writes release/Timberwright.html (about 2.6 MB, fully self-contained)
+npm run package        # writes release/Timberwright-v<version>.html (about 2.9 MB, fully self-contained)
 ```
 
-Copy `release/Timberwright.html` to any computer and open it in Microsoft Edge or Google Chrome.
+Copy that file to any computer and open it in Microsoft Edge or Google Chrome.
 
 **From this folder (developer copy):**
 

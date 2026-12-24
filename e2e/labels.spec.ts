@@ -1,8 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { boot, read, tool, type } from './helpers';
+import { boot, portableFile, read, tool, type } from './helpers';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /**
@@ -544,7 +543,7 @@ test.describe('lesson 8 through the viewport labels', () => {
 });
 
 test.describe('portable copy, offline', () => {
-  const file = resolve('release/Timberwright.html');
+  const file = portableFile;
   test.skip(!existsSync(file), 'run "npm run package" first');
   test('labels work from a file:// address with the network blocked', async ({ page, context }) => {
     const requests: string[] = [];

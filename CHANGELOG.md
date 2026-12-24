@@ -1,17 +1,12 @@
 # Changelog
 
-## 0.2.0 — 2026-12-23
+## 0.1.3
 
-Adds the tutorial, the labels in the drawing (both described below) and an update check.
+- The portable file carries its version in its name: `Timberwright-v0.1.3.html`.
+- The version shown inside the program now matches the release number. The files released as v0.1.1 and v0.1.2 called
+  themselves 0.2.0, so they do not notice this release and have to be replaced by hand once.
 
-- Update check: when the computer is online, Timberwright asks GitHub's public releases address whether a newer
-  version has been published and, if so, shows a notice with a download. One request, at most once an hour;
-  nothing about the user or their drawings is sent; silent when offline or refused. Settings → Updates switches it
-  off and has "Check now". The file cannot replace itself — the new one is downloaded and swapped in by hand.
-- The version number now comes from package.json alone.
-- Workflow that attaches the portable file to a published release (written, not yet run). See docs/RELEASING.md.
-
-## Resuming lessons, and Lesson 8 step 19 (2026-12-23, unreleased)
+## Resuming lessons, and Lesson 8 step 19 (part of 0.1.3)
 
 - Fixed: Lesson 8, step 19 (The pool is bigger than you thought) could be finished neither by hand nor with Show Me
   after **resuming** the lesson. Resuming redoes the earlier exercises; it pressed "Fit between" before the button had
@@ -23,7 +18,9 @@ Adds the tutorial, the labels in the drawing (both described below) and an updat
   once, with Undo, Fit It Again or Unlock. Before, nothing was said and step 19 could not be finished.
 - Fixed: Show Me at step 19 stopped at the "Review before changing" question when a piece had been changed by hand.
 
-## Help while you work (2026-12-23, unreleased)
+## 0.1.2 — 2026-12-23 (called itself 0.2.0)
+
+## Help while you work (part of 0.1.2)
 
 - Fixed: in Lesson 8, step 14 (A row of boards), deselecting the board left the row-pattern controls dead with no
   explanation. The card now says what is missing and offers Highlight Board, Select Board and Show Me. The same
@@ -43,7 +40,18 @@ Adds the tutorial, the labels in the drawing (both described below) and an updat
 - Fixed: M, R and T did nothing visible while Details was closed.
 - docs/USABILITY_AUDIT.md, docs/CONTEXTUAL_ASSISTANCE.md.
 
-## Tutorial step fixes (2026-12-23, part of 0.2.0)
+## 0.1.1 — 2026-12-23 (called itself 0.2.0)
+
+Adds the tutorial, the labels in the drawing (both described below) and an update check.
+
+- Update check: when the computer is online, Timberwright asks GitHub's public releases address whether a newer
+  version has been published and, if so, shows a notice with a download. One request, at most once an hour;
+  nothing about the user or their drawings is sent; silent when offline or refused. Settings → Updates switches it
+  off and has "Check now". The file cannot replace itself — the new one is downloaded and swapped in by hand.
+- The version number now comes from package.json alone.
+- Workflow that attaches the portable file to a published release (written, not yet run). See docs/RELEASING.md.
+
+## Tutorial step fixes (2026-12-23, part of 0.1.1)
 
 - Fixed: in Lesson 8, step 6 (Section lines), a correct set of radial lines was refused when an earlier, wrong set
   was still in the layout. The lesson judged the first radial lines in the project instead of the ones just made,
@@ -66,7 +74,7 @@ Adds the tutorial, the labels in the drawing (both described below) and an updat
 - Fixed: the layout form's preview did not come back after Undo removed the line just added.
 - Details: docs/TUTORIALS.md ("Which object an exercise is about", "Checkpoints, Reset Step and Show Me").
 
-## Labels in the drawing (2026-12-23, part of 0.2.0)
+## Labels in the drawing (2026-12-23, part of 0.1.1)
 
 - Contextual labels in the 3D view: the thing a form field, tool or lesson step refers to is named in the drawing,
   with a leader line to the exact circle, line, point, end or board. Names match the form's own lists.
@@ -82,7 +90,7 @@ Adds the tutorial, the labels in the drawing (both described below) and an updat
 - No change to construction geometry, the project file format or the examples. No new measuring abilities.
 - Details: docs/VIEWPORT_LABELS.md.
 
-## Interactive tutorial (2026-12-23, part of 0.2.0)
+## Interactive tutorial (2026-12-23, part of 0.1.1)
 
 - Built-in tutorial that runs over the real application: welcome window on first launch, lesson list, ten lessons,
   progress remembered on this computer. Help menu in the top bar: start, resume, replay, browse, reset, exit.

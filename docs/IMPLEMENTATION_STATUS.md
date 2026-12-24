@@ -138,7 +138,7 @@ Everything was verified in a Linux container with software rendering. Nothing wa
 | Declarative labels per tutorial step, merged with the tool's own | Done (lessons 4, 7, 8) |
 | Framing a step's geometry into the part of the view the card leaves free | Done |
 | Modes: Automatic, Tutorial only, Selected objects, Off; Labels button and L key; remembered | Done |
-| Works offline in release/Timberwright.html | Done, tested from file:// with the network blocked |
+| Works offline in the portable file | Done, tested from file:// with the network blocked |
 | Touch input, screen readers | Not tested |
 
 ## Help while you work (added 2026-12-23, unreleased)

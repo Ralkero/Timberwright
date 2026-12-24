@@ -70,6 +70,6 @@ for ($i = 0; $i -lt $steps.Count; $i++) {
 }
 Write-Progress -Activity 'Building Timberwright' -Completed
 Write-Host ("`nDone in {0:n0} seconds." -f $watch.Elapsed.TotalSeconds) -ForegroundColor Green
-Write-Host "Portable copy : $(Join-Path $root 'release\Timberwright.html')  (double-click to run; nothing to install)"
+Write-Host "Portable copy : $(Join-Path $root "release\Timberwright-v$((Get-Content (Join-Path $root 'package.json') -Raw | ConvertFrom-Json).version).html")  (double-click to run; nothing to install)"
 if ($Desktop) { Write-Host "Installer     : $(Join-Path $root 'src-tauri\target\release\bundle')" }
 Write-Host "Full output   : $log"

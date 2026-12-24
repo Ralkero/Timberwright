@@ -1,6 +1,6 @@
 # When a release is published on GitHub, builds the portable copy from the release's tag and attaches it to that
-# release as Launch-Timberwright.html. Copies of Timberwright already in use find it through their update check.
-# STATUS: written but NOT yet run. If it fails, attach release/Timberwright.html by hand (docs/RELEASING.md).
+# release as Timberwright-v<version>.html, unless a program file was already attached by hand. Copies of Timberwright already in use find it through their update check.
+# STATUS: written but NOT yet run. If it fails, attach release/Timberwright-v<version>.html by hand (docs/RELEASING.md).
 name: Attach portable copy to release
 on:
   release:
@@ -34,5 +34,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name }}
         run: |
-          cp release/Timberwright.html Launch-Timberwright.html
-          gh release upload "$TAG" Launch-Timberwright.html --clobber
+          if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qiE '\.html?$'; then echo "A program file is already attached; leaving it alone."; exit 0; fi
+          gh release upload "$TAG" "release/Timberwright-$TAG.html"

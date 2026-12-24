@@ -18,7 +18,7 @@ rendering). Nothing has been run on Windows.
 
 ## Browser tests — `npm run test:e2e`
 
-Playwright, 1366×768, real clicks and typing against the production build. **99 tests, all passing** (14 resuming and skipping; 36 application, portable file, labels and update notice; 28 tutorial; 2 every-lesson sweeps; 19 assistance). About 17 minutes one after another; about 5 with the suites split into parallel parts.
+Playwright, 1366×768, real clicks and typing against the production build. **100 tests, all passing** (14 resuming and skipping; 37 application, portable file, labels and update notice; 28 tutorial; 2 every-lesson sweeps; 19 assistance). About 17 minutes one after another; about 5 with the suites split into parallel parts.
 
 | Demonstration | Test |
 | --- | --- |

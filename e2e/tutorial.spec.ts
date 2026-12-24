@@ -1,8 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { boot, clickPiece, comps, read, type TW } from './helpers';
+import { boot, portableFile, clickPiece, comps, read, type TW } from './helpers';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /**
@@ -734,7 +733,7 @@ test.describe('accessibility and idle cost', () => {
 });
 
 test.describe('portable copy, offline', () => {
-  const file = resolve('release/Timberwright.html');
+  const file = portableFile;
   test.skip(!existsSync(file), 'run "npm run package" first');
   test('the welcome and a lesson work from a file:// address with the network blocked, and progress is remembered', async ({ page, context }) => {
     const requests: string[] = [];
