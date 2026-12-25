@@ -5,6 +5,10 @@ rendering). Every picture is the real interface driven by the script in `scripts
 retouched by hand. They show only the bundled examples — no photographs, file paths, account names or other private
 information. Kristen's Deck is a preliminary model; see `../SOURCE_RECONCILIATION.md`.
 
+**[preview/](preview)** holds the six pictures on the project's front page, taken from the released v0.1.3 file with
+`npm run screenshots:preview`. The numbered pictures below were taken from the first version (0.1.0); the program has
+changed since.
+
 | Subject | File |
 | --- | --- |
 | Empty project workspace | [01-empty-project.png](01-empty-project.png) |

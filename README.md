@@ -14,7 +14,15 @@ switches that off); nothing else ever uses the network. Publishing a version: [d
 > pool barriers or building-code compliance, and nothing it shows is a certified measurement. The included deck drawing
 > is preliminary and every dimension in it needs to be verified on site.
 
-![Kristen's Deck, presentation view](docs/screenshots/02-deck-presentation.png)
+![A deck with a walkway round a pool, drawn in Timberwright](docs/screenshots/preview/1-deck.png)
+
+| | |
+| --- | --- |
+| ![The same deck with the boards hidden, showing posts, beams and joists](docs/screenshots/preview/2-framing.png)<br>**Framing** — hide the boards to see posts, beams and joists | ![A 2×4 with a 30° miter marked and the waste in red](docs/screenshots/preview/3-cutting-a-board.png)<br>**Cutting** — the cut line, long and short points, and the waste in red |
+| ![A lesson card beside a labelled layout of circles](docs/screenshots/preview/4-lesson.png)<br>**Lessons** — ten of them, on the real program, with names in the drawing | ![The lesson card explaining that a board has to be selected first](docs/screenshots/preview/5-help-when-stuck.png)<br>**Help when stuck** — it says what is missing and offers a way on |
+| ![The deck with its list of pieces underneath](docs/screenshots/preview/6-materials-list.png)<br>**Materials list** — every piece with its sizes, to export as CSV | |
+
+More pictures: [docs/screenshots](docs/screenshots/README.md).
 
 ## Start it
 
@@ -45,6 +53,7 @@ On Windows, `Start-Timberwright.cmd` does the same by double-click.
 | `npm run bench` | benchmark scenes of 100 / 500 / 2,000 / 5,000 pieces |
 | `npm run build` | type-check and build `dist/` |
 | `npm run package` | build the single-file portable copy in `release/` |
+| `npm run screenshots:preview` | retake the pictures on this page from the portable copy |
 | `npm run screenshots` | regenerate `docs/screenshots/` from the running application |
 
 Needs Node.js 20 or newer (developed on Node 22).

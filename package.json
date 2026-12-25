@@ -15,6 +15,7 @@
     "test:e2e": "node scripts/package.mjs && playwright test --trace off",
     "bench": "node scripts/bench.mjs",
     "screenshots": "node scripts/screenshots.mjs",
+    "screenshots:preview": "node scripts/preview-screenshots.mjs",
     "screenshots:tutorial": "node scripts/tutorial-screenshots.mjs",
     "bench:tutorial": "node scripts/bench-tutorial.mjs",
     "bench:labels": "node scripts/bench-labels.mjs",
